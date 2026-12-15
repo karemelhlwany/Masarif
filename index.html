@@ -171,7 +171,24 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 </section>
 
 <style>
-.fab{position:fixed;inset-inline-start:50%;transform:translateX(50%);bottom:calc(18px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:14px 26px;font-size:17px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);min-height:54px;z-index:5}
+.fabs{position:fixed;inset-inline:0;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;z-index:5;pointer-events:none}
+.fabs button{pointer-events:auto}
+.mic{width:54px;height:54px;border-radius:50%;border:0;background:var(--y);color:var(--yi);box-shadow:0 6px 20px rgba(0,0,0,.25);display:grid;place-items:center;padding:0}
+.mic svg{width:26px;height:26px}
+.vbig{width:96px;height:96px;margin:6px auto 4px;display:grid;box-shadow:none}
+.vbig svg{width:40px;height:40px}
+.vbig.rec{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(198,40,40,.5)}100%{box-shadow:0 0 0 22px rgba(198,40,40,0)}}
+.vst{text-align:center;font-size:14px;color:var(--mut);margin:0 0 10px;min-height:20px}
+.hint{font-size:14px;color:var(--mut);margin:-4px 0 12px}
+.pv{background:var(--card);border-radius:14px;padding:6px 12px;margin-bottom:12px}
+.pv div{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pv div:last-child{border:0}
+.pv span{font-size:13px;color:var(--mut)}
+.pv b{font-weight:700}
+.pv .miss{color:var(--red);font-weight:500}
+.pv select{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:4px 8px;font-size:16px;width:100%}
+.fab{background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:14px 26px;font-size:17px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);min-height:54px;z-index:5}
 .sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:10;align-items:flex-end;justify-content:center}
 .sheetbg.on{display:flex}
 .sheet{background:var(--bg);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
@@ -208,7 +225,7 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .toast{position:fixed;top:14px;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .2s;z-index:20;pointer-events:none}
 .toast.on{opacity:1}
 </style>
-<button class="fab" id="fab">+ مصروف جديد</button>
+<div class="fabs"><button class="fab" id="fab">+ مصروف جديد</button><button class="mic" id="micBtn" aria-label="سجّل مصروف بالصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
 
 <div class="sheetbg" id="sheetbg">
   <form class="sheet" id="sheet" autocomplete="off"></form>
@@ -410,7 +427,7 @@ let onSubmit=null;
 function open(html,submit){sheet.innerHTML=html;onSubmit=submit;bg.classList.add('on');
   /* focus right away, inside the tap, so iPhone opens the keyboard */
   const f=sheet.querySelector('[autofocus]');if(f){try{f.focus({preventScroll:true})}catch(e){f.focus()}}}
-function close(){bg.classList.remove('on');sheet.innerHTML='';onSubmit=null}
+function close(){if(typeof stopRec==='function')stopRec();bg.classList.remove('on');sheet.innerHTML='';onSubmit=null}
 bg.addEventListener('click',e=>{if(e.target===bg)close()});
 sheet.addEventListener('submit',e=>{e.preventDefault();onSubmit&&onSubmit(new FormData(sheet))});
 sheet.addEventListener('pointerdown',e=>{if(e.target.closest('.nxt'))e.preventDefault()});
@@ -439,7 +456,8 @@ function projSheet(p){
   fd=>{const name=String(fd.get('name')).trim();if(!name)return;
     put('p',{...(p||{id:uid(),created:Date.now()}),name,type:fd.get('type')});close();toast('اتحفظ ✓')});
 }
-function expSheet(e){
+function expSheet(e,draft){
+  const v=e||draft||null;
   if(!projects.length){toast('اعمل ملف الأول');projSheet();return}
   let pics=(e&&e.photos||[]).map(id=>({id}));const removed=[];
   const drawPics=async()=>{
@@ -462,14 +480,14 @@ function expSheet(e){
     });
     drawPics();
   },0);
-  const pid=e?e.pid:(cur||projects[0].id);
+  const pid=(v&&v.pid)||cur||projects[0].id;
   open(`<h3>${e?'تعديل المصروف':'مصروف جديد'}</h3>
-  <div class="f"><label for="xa">المبلغ (جنيه)</label><div class="row2"><input id="xa" class="big" name="amount" type="text" inputmode="decimal" enterkeyhint="next" required autofocus placeholder="0" value="${e?esc(e.amount):''}"><button type="button" class="nxt" data-next="xd">التالي ←</button></div></div>
-  <div class="f"><label for="xt">التاريخ</label><input id="xt" type="date" name="date" required value="${esc(e?e.date:today())}">
+  <div class="f"><label for="xa">المبلغ (جنيه)</label><div class="row2"><input id="xa" class="big" name="amount" type="text" inputmode="decimal" enterkeyhint="next" required autofocus placeholder="0" value="${v&&v.amount!=null?esc(v.amount):''}"><button type="button" class="nxt" data-next="xd">التالي ←</button></div></div>
+  <div class="f"><label for="xt">التاريخ</label><input id="xt" type="date" name="date" required value="${esc(v&&v.date?v.date:today())}">
     <div class="dq"><button type="button" class="chip" data-day="0">النهارده</button><button type="button" class="chip" data-day="1">امبارح</button><button type="button" class="chip" data-day="2">أول امبارح</button></div></div>
-  <div class="f"><label for="xd">البيان</label><input id="xd" name="desc" type="text" enterkeyhint="done" required placeholder="مثلاً: ٢٠ شيكارة أسمنت" value="${e?esc(e.desc):''}"></div>
+  <div class="f"><label for="xd">البيان</label><input id="xd" name="desc" type="text" enterkeyhint="done" required placeholder="مثلاً: ٢٠ شيكارة أسمنت" value="${v?esc(v.desc||''):''}"></div>
   <div class="f"><label for="xp">الملف</label><select id="xp" name="pid">${projects.map(p=>`<option value="${esc(p.id)}"${p.id===pid?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
-  <div class="f"><label>التصنيف (اختياري)</label><div class="chips">${CATS.map(c=>`<button type="button" class="chip${e&&e.cat===c?' on':''}" data-f="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div><input type="hidden" name="cat" value="${e?esc(e.cat||''):''}"></div>
+  <div class="f"><label>التصنيف (اختياري)</label><div class="chips">${CATS.map(c=>`<button type="button" class="chip${v&&v.cat===c?' on':''}" data-f="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div><input type="hidden" name="cat" value="${v?esc(v.cat||''):''}"></div>
   <div class="f"><label>صورة الفاتورة / الإيصال</label><div class="pics" id="pics"></div></div>
   <div class="btns"><button class="pri">حفظ</button>${e?`<button type="button" class="sec danger" data-x="del" data-kind="e" data-id="${esc(e.id)}">حذف</button>`:`<button type="button" class="sec" data-x="cancel">إلغاء</button>`}</div>`,
   async fd=>{
@@ -483,8 +501,169 @@ function expSheet(e){
   });
 }
 
+/* ---------- voice: parse a spoken Arabic sentence into an expense ---------- */
+const normAr=s=>String(s||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const NUMW={صفر:0,واحد:1,واحده:1,اثنين:2,اتنين:2,اثنان:2,اتنان:2,ثلاثه:3,تلاته:3,ثلاث:3,تلات:3,اربعه:4,اربع:4,خمسه:5,خمس:5,سته:6,ست:6,سبعه:7,سبع:7,ثمانيه:8,تمانيه:8,ثماني:8,ثمان:8,تمن:8,تمان:8,تسعه:9,تسع:9,عشره:10,عشر:10,
+ حداشر:11,احداشر:11,اتناشر:12,اطناشر:12,تلتاشر:13,ثلاثطاشر:13,تلطاشر:13,اربعتاشر:14,اربعطاشر:14,خمستاشر:15,خمسطاشر:15,ستاشر:16,سطاشر:16,سبعتاشر:17,سبعطاشر:17,تمنتاشر:18,تمنطاشر:18,تسعتاشر:19,تسعطاشر:19,
+ عشرين:20,عشرون:20,ثلاثين:30,تلاتين:30,ثلاثون:30,اربعين:40,اربعون:40,خمسين:50,خمسون:50,ستين:60,ستون:60,سبعين:70,سبعون:70,ثمانين:80,تمانين:80,ثمانون:80,تسعين:90,تسعون:90,
+ ميه:100,مايه:100,مائه:100,ميت:100,مية:100,ميتين:200,مائتين:200,مايتين:200,مائتان:200,تلتميه:300,ثلاثمائه:300,تلاتميه:300,ثلثميه:300,ربعميه:400,اربعمائه:400,اربعميه:400,خمسميه:500,خمسمائه:500,ستميه:600,ستمائه:600,سبعميه:700,سبعمائه:700,تمنميه:800,ثمانمائه:800,تمانميه:800,تسعميه:900,تسعمائه:900};
+const MULT={الف:1e3,الاف:1e3,آلاف:1e3,تلاف:1e3,الوف:1e3,الفين:2e3,الفان:2e3,مليون:1e6,ملايين:1e6,مليونين:2e6};
+const CURW=new Set(['جنيه','جنية','جنيهات','ج','جم','جنيها','مصري','بس','فقط','لاغير','لا','غير']);
+const DAYW=[[['اول','امبارح'],2],[['اول','امس'],2],[['امبارح'],1],[['امس'],1],[['النهارده'],0],[['النهاردا'],0],[['اليوم'],0],[['انهارده'],0]];
+const LEAD=new Set(['دفعت','صرفت','سجل','سجلي','مصروف','مصاريف','حط','اكتب','عايز','ل','في','علي','على','و','ب','بتاع','بتاعه','الخاص','عشان','علشان','ده','دي','من']);
+const CATK=[['نقل',/نقل|نقله|توصيل|شحن|بنزين|سولار|تروسيكل|لودر|عربيه/],['مواد بناء',/اسمنت|حديد|طوب|رمل|زلط|سيراميك|بلاط|خشب|دهان|بوهيه|جبس|مواسير|سباكه|خرسان|بلوك|رخام/],['عمالة',/عمال|عامل|يوميه|اجره|اجرة|مقاول|نقاش|سباك|كهربائي|نجار|حداد|بنا|مصنعيه|مرتب/],['معدات',/معده|معدات|ونش|خلاطه|سقاله|عده|مكنه|ماكينه/],['رسوم وتراخيص',/رخصه|ترخيص|رسوم|تصريح|شهر عقاري|محامي|مهندس|ضريبه|تسجيل/],['كهرباء ومياه',/كهربا|عداد|مياه|ميه الشرب|فاتوره/],['ري وزراعة',/ري|سماد|بذور|تقاوي|شتلات|مبيد|زراعه|موتور ميه|بير/]];
+function numTok(t){
+  // returns {v,kind} or null for a normalized token
+  let w=t;
+  if(/^[\d.,]+$/.test(w)){const n=parseFloat(w.replace(/,/g,''));return isNaN(n)?null:{v:n,k:'n'}}
+  if(w in NUMW)return{v:NUMW[w],k:'n'};
+  if(w in MULT)return{v:MULT[w],k:'m'};
+  if(w==='نص'||w==='نصف')return{v:.5,k:'h'};
+  if(w==='ربع')return{v:.25,k:'q'};
+  return null;
+}
+function tokNum(t){
+  // strip و / ب / بال prefixes (e.g. "وخمسين", "بخمسه", "ب5000")
+  let r=numTok(t);if(r)return r;
+  for(const p of ['و','ب','وب'])if(t.startsWith(p)&&t.length>p.length){r=numTok(t.slice(p.length));if(r)return r}
+  return null;
+}
+function runValue(toks){
+  let total=0,curv=0,last=0;
+  for(const t of toks){
+    if(t.k==='n'){curv+=t.v}
+    else if(t.k==='m'){const m=(t.v===2e3||t.v===2e6)?(curv?curv*t.v/2:t.v):((curv||1)*t.v);total+=m;curv=0;last=t.v===2e3?1e3:t.v===2e6?1e6:t.v}
+    else if(t.k==='h'){total+=(last||1)*.5}
+    else if(t.k==='q'){total+=(last||1)*.25}
+  }
+  return total+curv;
+}
+function parseVoice(text,projectsList){
+  const raw=String(text||'').replace(/[،,؟?!.:;"«»()]/g,' ').split(/\s+/).filter(Boolean);
+  const nt=raw.map(normAr);
+  const used=new Array(raw.length).fill(false);
+  // date words
+  let back=0;
+  for(const [ws,d] of DAYW){
+    for(let i=0;i+ws.length<=nt.length;i++){if(ws.every((w,k)=>nt[i+k]===w||nt[i+k]==='و'+w)&&!used.slice(i,i+ws.length).some(Boolean)){back=d;for(let k=0;k<ws.length;k++)used[i+k]=true;break}}
+    if(used.some(Boolean))break;
+  }
+  // number runs
+  const runs=[];let i=0;
+  while(i<nt.length){
+    if(used[i]){i++;continue}
+    const f=tokNum(nt[i]);
+    if(f&&f.k!=='h'&&f.k!=='q'){
+      const toks=[f],idx=[i];let j=i+1;
+      while(j<nt.length&&!used[j]){
+        if(nt[j]==='و'&&j+1<nt.length&&tokNum(nt[j+1])){idx.push(j);j++;continue}
+        const g=tokNum(nt[j]);if(!g)break;toks.push(g);idx.push(j);j++;
+      }
+      // "1500" written with spaces like "1 500"? ignore
+      const after=nt[j]||'';
+      runs.push({v:runValue(toks),idx,cur:CURW.has(after)&&after!=='بس'?j:-1});
+      i=j;
+    }else i++;
+  }
+  let amount=null,pick=null;
+  if(runs.length){pick=runs.find(r=>r.cur>=0)||runs.reduce((a,b)=>b.v>a.v?b:a);amount=pick.v;pick.idx.forEach(k=>used[k]=true);if(pick.cur>=0)used[pick.cur]=true}
+  // currency words anywhere
+  nt.forEach((t,k)=>{if(['جنيه','جنية','جنيهات','جم'].includes(t))used[k]=true});
+  // project match: longest name whose words appear in order
+  let pid=null,best=0;
+  const tm=(tok,w)=>tok===w||tok==='ل'+w||tok==='ب'+w||tok==='و'+w||tok==='في'+w||(w.startsWith('ال')&&(tok==='لل'+w.slice(2)||tok===w.slice(2)||tok==='ل'+w.slice(2)))||(!w.startsWith('ال')&&(tok==='ال'+w||tok==='لل'+w));
+  for(const p of projectsList){
+    const ws=normAr(p.name).split(/\s+/).filter(w=>w.length>1);if(!ws.length)continue;
+    for(let s=0;s+ws.length<=nt.length;s++){
+      if(ws.every((w,k)=>!used[s+k]&&tm(nt[s+k],w))){
+        if(ws.length>best){best=ws.length;pid={id:p.id,s,n:ws.length}}
+        break;
+      }
+    }
+  }
+  // looser: a single distinctive word (not "ارض"/"مشروع")
+  if(!pid){
+    const generic=new Set(['ارض','الارض','مشروع','المشروع','عماره','العماره','ملف','مصاريف','عامه','بيت','البيت','شقه','الشقه']);
+    for(const p of projectsList){
+      const ws=normAr(p.name).split(/\s+/).filter(w=>w.length>2&&!generic.has(w));
+      for(const w of ws){const s=nt.findIndex((t,k)=>!used[k]&&tm(t,w));if(s>=0){pid={id:p.id,s,n:1};break}}
+      if(pid)break;
+    }
+  }
+  if(pid){for(let k=0;k<pid.n;k++)used[pid.s+k]=true;
+    // drop the word before a matched name if it is a generic container ("ارض الصف" when name is just "الصف")
+    if(pid.s>0&&['ارض','الارض','مشروع','عماره','ملف','لارض','لعماره','لمشروع','للارض'].includes(nt[pid.s-1]))used[pid.s-1]=true;
+  }
+  // description = leftover tokens, trimmed of filler at both ends
+  let keep=raw.map((w,k)=>used[k]?null:w);
+  // collapse: remove nulls but cut connectors that only bridged removed parts
+  let words=[];keep.forEach((w,k)=>{if(w!==null)words.push({w,n:nt[k]})});
+  while(words.length&&LEAD.has(words[0].n))words.shift();
+  while(words.length&&(LEAD.has(words[words.length-1].n)||CURW.has(words[words.length-1].n)))words.pop();
+  // remove lone prepositions left inside where a removed chunk was
+  const desc=words.map(x=>x.w).join(' ').replace(/\s+(ل|في|على|علي|ب)\s*$/,'').trim();
+  const d=new Date();d.setDate(d.getDate()-back);
+  const date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const nall=normAr(desc);let cat='';for(const [c,re] of CATK)if(re.test(nall)){cat=c;break}
+  return {amount:amount&&amount>0?Math.round(amount*100)/100:null,desc,date,pid:pid&&pid.id,cat,back};
+}
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+function voiceSheet(){
+  if(!projects.length){toast('اعمل ملف الأول');projSheet();return}
+  let parsed={},pidSel=null;
+  const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  open(`<h3>سجّل مصروف بالصوت</h3>
+  <p class="hint">قول مثلًا: «خمسة آلاف جنيه أسمنت لعمارة التجمع امبارح»</p>
+  ${SR?`<button type="button" class="mic vbig" id="vrec" aria-label="ابدأ التسجيل">${MIC}</button><p class="vst" id="vst">دوس على المايك واتكلم</p>`:`<p class="vst">دوس على 🎙 اللي في الكيبورد واتكلم</p>`}
+  <div class="f"><label for="vt">الكلام</label><textarea id="vt" ${SR?'':'autofocus'} placeholder="الكلام هيتكتب هنا، وتقدر تصلّحه بإيدك"></textarea></div>
+  <div class="pv" id="pv"></div>
+  <div class="btns"><button class="pri">حفظ</button><button type="button" class="sec" id="vedit">عدّل قبل الحفظ</button></div>`,
+  ()=>{
+    const p=current();
+    if(!(p.amount>0)){toast('مش فاهم المبلغ — قوله تاني أو عدّل');return}
+    if(!p.desc){toast('مش فاهم البيان — قوله تاني أو عدّل');return}
+    stopRec();put('e',{id:uid(),created:Date.now(),amount:p.amount,desc:p.desc,date:p.date,pid:p.pid,cat:p.cat||'',photos:[]});close();toast('اتسجل ✓');
+  });
+  const vt=sheet.querySelector('#vt');
+  const current=()=>({...parsed,pid:pidSel||parsed.pid||cur||projects[0].id});
+  const draw=()=>{
+    parsed=parseVoice(vt.value,projects);
+    const p=current();
+    const day=p.back===0?'النهارده':p.back===1?'امبارح':p.back===2?'أول امبارح':shortDate(p.date);
+    sheet.querySelector('#pv').innerHTML=`
+      <div><span>المبلغ</span>${p.amount?`<b>${esc(money(p.amount))}</b>`:`<em class="miss">${vt.value.trim()?'مش واضح':'—'}</em>`}</div>
+      <div><span>التاريخ</span><b>${esc(day)}</b></div>
+      <div><span>البيان</span>${p.desc?`<b>${esc(p.desc)}</b>`:`<em class="miss">${vt.value.trim()?'مش واضح':'—'}</em>`}</div>
+      <div><span>الملف</span><select id="vpid" aria-label="الملف">${projects.map(x=>`<option value="${esc(x.id)}"${x.id===p.pid?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+      ${p.cat?`<div><span>التصنيف</span><b>${esc(p.cat)}</b></div>`:''}`;
+    sheet.querySelector('#vpid').addEventListener('change',ev=>{pidSel=ev.target.value});
+  };
+  vt.addEventListener('input',()=>{pidSel=null;draw()});
+  draw();
+  sheet.querySelector('#vedit').addEventListener('click',()=>{stopRec();const p=current();close();expSheet(null,{amount:p.amount,desc:p.desc,date:p.date,pid:p.pid,cat:p.cat})});
+  const rb=sheet.querySelector('#vrec');
+  if(rb)rb.addEventListener('click',()=>{if(rec){stopRec();return}startRec(vt,draw)});
+  if(rb)startRec(vt,draw);
+}
+function stopRec(){if(rec){try{rec.stop()}catch(e){}}}
+function startRec(vt,draw){
+  const st=$('#vst'),rb=$('#vrec');
+  try{
+    const r=new SR();rec=r;r.lang='ar-EG';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+    const before=vt.value.trim();
+    r.onstart=()=>{rb&&rb.classList.add('rec');st&&(st.textContent='بسمعك… اتكلم دلوقتي')};
+    r.onresult=ev=>{let t='';for(let i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;vt.value=(before?before+' ':'')+t;draw()};
+    r.onerror=ev=>{st&&(st.textContent=ev.error==='not-allowed'||ev.error==='service-not-allowed'?'المايك مقفول — اسمح بيه من الإعدادات، أو استخدم 🎙 اللي في الكيبورد':ev.error==='no-speech'?'ماسمعتش حاجة — دوس على المايك تاني':'حصلت مشكلة — جرّب تاني أو استخدم 🎙 اللي في الكيبورد')};
+    r.onend=()=>{rec=null;const b=document.querySelector('#vrec');b&&b.classList.remove('rec');const s=document.querySelector('#vst');if(s&&s.textContent.startsWith('بسمعك'))s.textContent=vt.value.trim()?'راجع وبعدين دوس حفظ — أو دوس المايك تكمّل':'دوس على المايك واتكلم'};
+    r.start();
+  }catch(e){rec=null;st&&(st.textContent='التسجيل مش متاح — دوس على 🎙 اللي في الكيبورد');vt.focus()}
+}
+
 /* ---------- events ---------- */
 $('#fab').addEventListener('click',()=>expSheet());
+$('#micBtn').addEventListener('click',voiceSheet);
 $('#plist').addEventListener('click',e=>{if(e.target.closest('#addProj')){projSheet();return}const b=e.target.closest('.proj');if(b){cur=b.dataset.id;$('#q').value='';$('#month').value='';render();scrollTo(0,0)}});
 $('#xlist').addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');
