@@ -244,6 +244,17 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .viewer .vb{display:flex;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));justify-content:space-between;align-items:center;color:#fff}
 .viewer button{background:#fff;color:#000;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:700}
 .viewer .top{padding:calc(10px + env(safe-area-inset-top)) 16px 0;justify-content:flex-start}
+.memo{display:grid;gap:8px}
+.recb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:700;color:var(--ink)}
+.recb svg{width:20px;height:20px;color:var(--red)}
+.recb.on{background:var(--red);color:#fff;border-color:var(--red);animation:pulse 1.2s infinite}
+.recb.on svg{color:#fff}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:6px;align-items:center}
+.mrow audio{width:100%;height:40px}
+.mrow .x{width:36px;height:36px;border:0;border-radius:50%;background:var(--bg);color:var(--red);font-size:15px;padding:0}
+.playb{display:inline-flex;align-items:center;gap:4px;margin-top:4px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:2px 10px 2px 8px;min-height:32px;font-size:13px;color:var(--ink)}
+.playb svg{width:14px;height:14px}
+.playb.on{background:var(--y);color:var(--yi);border-color:var(--y)}
 .items{display:grid;gap:8px;margin-top:8px}
 .it{display:grid;grid-template-columns:7.5em minmax(0,1fr) 36px;gap:6px;align-items:center}
 .it input{min-height:44px!important;padding:6px 10px!important}
@@ -267,7 +278,7 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .toast{position:fixed;top:14px;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .2s;z-index:20;pointer-events:none}
 .toast.on{opacity:1}
 </style>
-<div class="fabs"><button class="fab" id="fab">+ مصروف جديد</button><button class="mic" id="micBtn" aria-label="سجّل مصروف بالصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+<div class="fabs"><button class="fab" id="fab">+ مصروف جديد</button></div>
 
 <div class="sheetbg" id="sheetbg">
   <form class="sheet" id="sheet" autocomplete="off"></form>
@@ -341,7 +352,7 @@ function put(kind,obj){
   if(i>=0)arr[i]=obj;else arr.push(obj);local.save();render();
 }
 function del(kind,id){
-  if(kind==='e'){const x=expenses.find(y=>y.id===id);(x&&x.photos||[]).forEach(photo.del)}
+  if(kind==='e'){const x=expenses.find(y=>y.id===id);(x&&x.photos||[]).forEach(photo.del);(x&&x.audio||[]).forEach(a=>photo.del(a.id))}
   if(kind==='p')projects=projects.filter(x=>x.id!==id);else expenses=expenses.filter(x=>x.id!==id);local.save();render();
 }
 function init(){
@@ -358,7 +369,7 @@ const setStatus=t=>$('#status').textContent=t;
 async function backup(){
   toast('بجهّز النسخة…');
   const photos={};
-  for(const e of expenses)for(const id of (e.photos||[])){try{const v=await photo.get(id);if(v)photos[id]=v}catch(err){}}
+  for(const e of expenses)for(const id of [...(e.photos||[]),...(e.audio||[]).map(a=>a.id)]){try{const v=await photo.get(id);if(v)photos[id]=v}catch(err){}}
   const data=JSON.stringify({app:'masarif',v:2,at:new Date().toISOString(),projects,expenses,types:customTypes,reminders,photos});
   const name='masarif-backup-'+today()+'.json';
   const file=new File([data],name,{type:'application/json'});
@@ -376,7 +387,7 @@ function restore(file){
     open(`<h3>استرجاع النسخة الاحتياطية</h3><p>الملف فيه ${nf.format(j.projects.length)} ملف و${nf.format(j.expenses.length)} مصروف.</p>
     <div class="btns" style="flex-direction:column"><button type="button" class="pri" data-r="merge">ضمّها للي موجود</button><button type="button" class="sec danger" data-r="replace">امسح الحالي وحط النسخة مكانه</button><button type="button" class="sec" data-x="cancel">إلغاء</button></div>`,null);
     sheet.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',async()=>{
-      if(j.photos&&typeof j.photos==='object'){for(const [id,v] of Object.entries(j.photos)){if(typeof v==='string'&&v.startsWith('data:image/')){try{await photo.set(id,v)}catch(err){}}}}
+      if(j.photos&&typeof j.photos==='object'){for(const [id,v] of Object.entries(j.photos)){if(typeof v==='string'&&(v.startsWith('data:image/')||v.startsWith('data:audio/'))){try{await photo.set(id,v)}catch(err){}}}}
       const clean=a=>a.filter(x=>x&&typeof x.id==='string');
       const jt=Array.isArray(j.types)?j.types.filter(x=>typeof x==='string'):[];
       customTypes=b.dataset.r==='replace'?jt:[...new Set([...customTypes,...jt])];
@@ -534,7 +545,7 @@ function rowHTML(e){
     <div class="ab"><button type="button" class="pri" data-act="save" data-id="${id}">حفظ</button><button type="button" class="sec" data-act="cancel">إلغاء</button></div></td></tr>`;
   if(e.id===delId)return `<tr class="cf" data-row="${id}"><td colspan="4"><p>تمسح «${esc(e.desc)}» بـ ${esc(money(e.amount))}؟</p>
     <div class="ab"><button type="button" class="dbtn" data-act="really" data-id="${id}">أيوه امسح</button><button type="button" class="sec" data-act="cancel">لأ</button></div></td></tr>`;
-  return `<tr data-id="${id}"><td class="a">${esc(money(e.amount))}</td><td class="t">${esc(shortDate(e.date))}</td><td class="d">${esc(e.desc)}${e.photos&&e.photos.length?CLIP:''}${e.items&&e.items.length?`<span class="its">${e.items.map(x=>`${esc(money(x.amount))}${x.desc?' — '+esc(x.desc):''}`).join('<br>')}</span>`:''}${e.cat?`<span>${esc(e.cat)}</span>`:''}</td><td class="act"><button type="button" class="ib" data-act="edit" data-id="${id}" aria-label="تعديل">${PEN}</button><button type="button" class="ib dl" data-act="del" data-id="${id}" aria-label="حذف">${BIN}</button></td></tr>`;
+  return `<tr data-id="${id}"><td class="a">${esc(money(e.amount))}</td><td class="t">${esc(shortDate(e.date))}</td><td class="d">${esc(e.desc)}${e.photos&&e.photos.length?CLIP:''}${e.audio&&e.audio.length?e.audio.map(a=>`<button type="button" class="playb" data-play="${esc(a.id)}" aria-label="اسمع التسجيل"><i style="display:inline-flex">${PLAY}</i>${a.dur?`<bdi dir="ltr">${esc(fmtSec(a.dur))}</bdi>`:'تسجيل'}</button>`).join(' '):''}${e.items&&e.items.length?`<span class="its">${e.items.map(x=>`${esc(money(x.amount))}${x.desc?' — '+esc(x.desc):''}`).join('<br>')}</span>`:''}${e.cat?`<span>${esc(e.cat)}</span>`:''}</td><td class="act"><button type="button" class="ib" data-act="edit" data-id="${id}" aria-label="تعديل">${PEN}</button><button type="button" class="ib dl" data-act="del" data-id="${id}" aria-label="حذف">${BIN}</button></td></tr>`;
 }
 const toNum=s=>parseFloat(String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').replace(/[^\d.]/g,''));
 function renderDetail(mine){
@@ -556,7 +567,7 @@ let onSubmit=null;
 function open(html,submit){sheet.innerHTML=html;onSubmit=submit;sheet.scrollTop=0;bg.classList.add('on');fitSheet();
   /* focus right away, inside the tap, so iPhone opens the keyboard */
   const f=sheet.querySelector('[autofocus]');if(f){try{f.focus({preventScroll:true})}catch(e){f.focus()}}}
-function close(){if(typeof stopRec==='function')stopRec();bg.classList.remove('on');sheet.innerHTML='';onSubmit=null}
+function close(){if(typeof stopRec==='function')stopRec();if(memoRec)memoRec.cancel();bg.classList.remove('on');sheet.innerHTML='';onSubmit=null}
 bg.addEventListener('click',e=>{if(e.target===bg)close()});
 const vv=window.visualViewport;
 function fitSheet(){if(!vv)return;bg.style.height=vv.height+'px';bg.style.top=vv.offsetTop+'px'}
@@ -664,10 +675,32 @@ function expSheet(e,draft,onSaved){
     });
     drawItems();
   },0);
+  let memos=(e&&Array.isArray(e.audio)?e.audio:[]).map(a=>({...a}));const memoRemoved=[];
+  const drawMemo=async()=>{
+    const box=sheet.querySelector('#memo');if(!box)return;
+    const recOn=!!memoRec;
+    box.innerHTML=memos.map((m,i)=>`<div class="mrow"><audio controls preload="metadata" data-mi="${i}"></audio><button type="button" class="x" data-rmm="${i}" aria-label="امسح التسجيل">✕</button></div>`).join('')
+      +`<button type="button" class="recb${recOn?' on':''}" id="recMemo">${MICS}${recOn?'وقّف التسجيل <span id="recT" dir="ltr">'+fmtSec(memoRec.sec)+'</span>':(memos.length?'سجّل رسالة تانية':'سجّل رسالة صوتية')}</button>`;
+    const auds=box.querySelectorAll('audio');
+    for(let i=0;i<memos.length;i++){const m=memos[i];const src=m.data||await photo.get(m.id).catch(()=>null);if(src&&auds[i])auds[i].src=src}
+  };
+  setTimeout(()=>{
+    const box=sheet.querySelector('#memo');if(!box)return;
+    box.addEventListener('click',async ev=>{
+      const rm=ev.target.closest('[data-rmm]');
+      if(rm){const m=memos.splice(+rm.dataset.rmm,1)[0];if(m&&!m.fresh)memoRemoved.push(m.id);drawMemo();return}
+      if(ev.target.closest('#recMemo')){
+        if(memoRec){memoRec.stop();return}
+        await startMemo(m=>{memos.push(m);drawMemo()},drawMemo);
+      }
+    });
+    drawMemo();
+  },0);
   open(`<h3>${e?'تعديل المصروف':'مصروف جديد'}</h3>
   <div class="f"><label for="xa" id="xaL">المبلغ (جنيه)</label><div class="row2"><input id="xa" class="big" name="amount" type="text" inputmode="decimal" enterkeyhint="next" required autofocus placeholder="0" value="${v&&v.amount!=null?esc(v.amount):''}"><button type="button" class="nxt" data-next="xd">التالي ←</button></div>
     <div class="items" id="items"></div>
     <button type="button" class="addit" id="addIt">+ إضافة مبلغ تاني ببيان مختلف</button></div>
+  <div class="f"><label>تسجيل صوتي</label><div class="memo" id="memo"></div></div>
   <div class="f"><label for="xt">التاريخ</label><input id="xt" type="date" name="date" required value="${esc(v&&v.date?v.date:today())}">
     <div class="dq"><button type="button" class="chip" data-day="0">النهارده</button><button type="button" class="chip" data-day="1">امبارح</button><button type="button" class="chip" data-day="2">أول امبارح</button></div></div>
   <div class="f"><label for="xd">البيان</label><input id="xd" name="desc" type="text" enterkeyhint="done" required placeholder="مثلاً: ٢٠ شيكارة أسمنت" value="${v?esc(v.desc||''):''}"></div>
@@ -676,6 +709,7 @@ function expSheet(e,draft,onSaved){
   <div class="f"><label>صورة الفاتورة / الإيصال</label><div class="pics" id="pics"></div></div>
   <div class="btns"><button class="pri">حفظ</button>${e?`<button type="button" class="sec danger" data-x="del" data-kind="e" data-id="${esc(e.id)}">حذف</button>`:`<button type="button" class="sec" data-x="cancel">إلغاء</button>`}</div>`,
   async fd=>{
+    if(memoRec){toast('وقّف التسجيل الأول');return}
     const raw=String(fd.get('amount')).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').replace(/[^\d.]/g,'');
     const its=items.map(x=>({amount:toNum(x.amount),desc:String(x.desc||'').trim()})).filter(x=>x.amount>0);
     if(items.some(x=>String(x.amount).trim()&&!(toNum(x.amount)>0))){toast('فيه مبلغ مكتوب غلط');return}
@@ -685,10 +719,47 @@ function expSheet(e,draft,onSaved){
     if(!(amount>0)){toast('اكتب المبلغ صح');return}if(!desc){toast('اكتب البيان');return}
     for(const p of pics)if(p.fresh){try{await photo.set(p.id,p.data)}catch(err){toast('مساحة الموبايل مش كفاية للصورة')}}
     removed.forEach(photo.del);
-    put('e',{...(e||{id:uid(),created:Date.now()}),amount,desc,date:String(fd.get('date')),pid:String(fd.get('pid')),cat:String(fd.get('cat')||''),photos:pics.map(p=>p.id),items:its.length?its:undefined});
+    for(const m of memos)if(m.fresh){try{await photo.set(m.id,m.data)}catch(err){toast('مساحة الموبايل مش كفاية للتسجيل')}}
+    memoRemoved.forEach(photo.del);
+    put('e',{...(e||{id:uid(),created:Date.now()}),amount,desc,date:String(fd.get('date')),pid:String(fd.get('pid')),cat:String(fd.get('cat')||''),photos:pics.map(p=>p.id),audio:memos.length?memos.map(m=>({id:m.id,dur:m.dur||0})):undefined,items:its.length?its:undefined});
     close();toast('اتسجل ✓');
     if(onSaved)onSaved();
   });
+}
+
+/* ---------- voice memos attached to an expense ---------- */
+const MICS='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+const STOP='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const fmtSec=s=>{s=Math.round(s||0);return nf.format(Math.floor(s/60))+':'+String(s%60).padStart(2,'0').replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d])};
+let memoRec=null;
+async function startMemo(onDone,redraw){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('التسجيل مش متاح على الجهاز ده');return}
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+  catch(err){toast(err&&err.name==='NotAllowedError'?'اسمح للمايك من إعدادات الآيفون ← Safari ← المايكروفون':'ماقدرتش أفتح المايك');return}
+  const types=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'];
+  const mt=types.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}})||'';
+  let mr;try{mr=mt?new MediaRecorder(stream,{mimeType:mt}):new MediaRecorder(stream)}catch(err){stream.getTracks().forEach(t=>t.stop());toast('ماقدرتش أبدأ التسجيل');return}
+  const chunks=[];const started=Date.now();let discard=false;
+  const state={sec:0,stop:()=>{try{mr.state!=='inactive'&&mr.stop()}catch(e){}},cancel:()=>{discard=true;state.stop()}};
+  const tick=setInterval(()=>{state.sec=(Date.now()-started)/1000;const t=document.querySelector('#recT');if(t)t.textContent=fmtSec(state.sec);if(state.sec>=600){state.stop();toast('أقصى تسجيل ١٠ دقايق')}},250);
+  mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)chunks.push(ev.data)};
+  mr.onstop=()=>{
+    clearInterval(tick);stream.getTracks().forEach(t=>t.stop());memoRec=null;
+    if(discard||!chunks.length){redraw&&redraw();return}
+    const blob=new Blob(chunks,{type:mr.mimeType||mt||'audio/mp4'});
+    const r=new FileReader();r.onload=()=>{onDone({id:uid(),data:r.result,dur:Math.round((Date.now()-started)/1000),fresh:true});toast('اتسجل الصوت ✓')};r.readAsDataURL(blob);
+  };
+  memoRec=state;mr.start();redraw&&redraw();
+}
+let playing=null;
+async function playMemo(btn,id){
+  if(playing){const same=playing.id===id;playing.a.pause();playing.b.classList.remove('on');playing.b.querySelector('i').innerHTML=PLAY;playing=null;if(same)return}
+  const src=await photo.get(id).catch(()=>null);if(!src){toast('التسجيل مش موجود');return}
+  const a=new Audio(src);playing={a,b:btn,id};btn.classList.add('on');btn.querySelector('i').innerHTML=STOP;
+  a.onended=()=>{btn.classList.remove('on');btn.querySelector('i').innerHTML=PLAY;playing=null};
+  a.play().catch(()=>{toast('ماقدرتش أشغّل التسجيل');a.onended()});
 }
 
 /* ---------- voice: parse a spoken Arabic sentence into an expense ---------- */
@@ -853,7 +924,6 @@ function startRec(vt,draw){
 
 /* ---------- events ---------- */
 $('#fab').addEventListener('click',()=>expSheet());
-$('#micBtn').addEventListener('click',voiceSheet);
 $('#addRem').addEventListener('click',()=>remSheet());
 $('#remList').addEventListener('click',e=>{
   const g=k=>{const b=e.target.closest('[data-'+k+']');return b&&reminders.find(x=>x.id===b.dataset[k.replace('r','r')])};
@@ -868,6 +938,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()})
 $('#addProj').addEventListener('click',()=>projSheet());
 $('#plist').addEventListener('click',e=>{const b=e.target.closest('.proj');if(b){cur=b.dataset.id;$('#q').value='';$('#month').value='';render();scrollTo(0,0)}});
 $('#xlist').addEventListener('click',e=>{
+  const pl=e.target.closest('[data-play]');if(pl){playMemo(pl,pl.dataset.play);return}
   const a=e.target.closest('[data-act]');
   if(a){
     const act=a.dataset.act,id=a.dataset.id;
