@@ -18,6 +18,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6670,#9aa5b0);--line:light-dark(#e4e8ec,#262d35);--card:light-dark(#f5f7f9,#171d23);--y:#ffd84a;--yi:#101418;--red:light-dark(#c62828,#ff7a70)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:110px}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -31,7 +32,11 @@ button{cursor:pointer}
 <style>
 header{padding:calc(18px + env(safe-area-inset-top)) 0 6px}
 .top{display:flex;align-items:center;gap:10px}
-.top h1{font-size:22px;line-height:1.2;margin:0;font-weight:700;flex:1}
+.top h1{font-size:22px;line-height:1.2;margin:0;font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hact{display:flex;gap:6px;flex:none}
+.hact button{width:44px;height:44px;border:0;border-radius:12px;background:var(--card);color:var(--ink);display:grid;place-items:center;padding:0}
+.hact svg{width:21px;height:21px}
+.hact .dl{color:var(--red)}
 .back{border:0;background:var(--card);border-radius:12px;width:44px;height:44px;font-size:22px;display:none}
 .hero{background:var(--y);color:var(--yi);border-radius:20px;padding:20px;margin-top:14px}
 .hero small{display:block;font-size:14px;opacity:.75}
@@ -44,6 +49,10 @@ header{padding:calc(18px + env(safe-area-inset-top)) 0 6px}
   <div class="top">
     <button class="back" id="back" aria-label="رجوع">→</button>
     <h1 id="title">مصروفاتي</h1>
+    <div class="hact" id="hact" hidden>
+      <button id="editProj" aria-label="تعديل الملف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
+      <button id="delProj" class="dl" aria-label="حذف الملف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+    </div>
   </div>
   <div class="hero">
     <small id="heroLbl">إجمالي كل الملفات</small>
@@ -165,8 +174,6 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
   <table class="tbl"><thead><tr><th>المبلغ</th><th>التاريخ</th><th>البيان</th><th class="act"><span hidden>تعديل وحذف</span></th></tr></thead><tbody id="xlist"></tbody><tfoot id="xfoot"></tfoot></table>
   <div class="more">
     <button class="ghost" id="copyCsv">نسخ الكشف (لإكسل)</button>
-    <button class="ghost" id="editProj">تعديل الاسم</button>
-    <button class="ghost danger" id="delProj">حذف</button>
   </div>
 </section>
 
@@ -189,9 +196,9 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .pv .miss{color:var(--red);font-weight:500}
 .pv select{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:4px 8px;font-size:16px;width:100%}
 .fab{background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:14px 26px;font-size:17px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);min-height:54px;z-index:5}
-.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:10;align-items:flex-end;justify-content:center}
+.sheetbg{position:fixed;inset:0;bottom:auto;height:100%;background:rgba(0,0,0,.45);display:none;z-index:10;align-items:flex-start;justify-content:center;padding:calc(58px + env(safe-area-inset-top)) 10px 10px}
 .sheetbg.on{display:flex}
-.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.3);max-height:100%;overflow:auto;overscroll-behavior:contain}
 .sheet h3{margin:0 0 12px;font-size:19px}
 .f{display:grid;gap:4px;margin-bottom:12px}
 .f label{font-size:14px;color:var(--mut)}
@@ -248,15 +255,18 @@ const monthName=k=>{const[y,m]=k.split('-');return MONTHS[+m-1]+' '+nf.format(+y
 const dayName=s=>{const[y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d);return dt.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
 const CATS=['مواد بناء','عمالة','نقل','معدات','رسوم وتراخيص','كهرباء ومياه','ري وزراعة','أخرى'];
 const ICON={project:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>',land:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 20h20M4 20l5-9 4 6 3-4 4 7"/><circle cx="17" cy="6" r="2"/></svg>',other:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'};
-const TYPES={project:'مشروع',land:'أرض',other:'ملف'};
+const TYPES={project:'مشروع',land:'أرض',other:'ملف تاني'};
+let customTypes=[];
+const typeLabel=t=>TYPES[t]||(String(t||'').startsWith('c:')?String(t).slice(2):'ملف');
+function allCustom(){const s=new Set(customTypes);projects.forEach(p=>{if(String(p.type||'').startsWith('c:'))s.add(String(p.type).slice(2))});return [...s]}
 const shortDate=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('ar-EG',{day:'numeric',month:'numeric',year:'numeric'})};
 
 let projects=[],expenses=[],cur=null,ready=false;
 
 /* ---------- storage on this phone ---------- */
 const local={
-  load(){try{const j=JSON.parse(localStorage.getItem('masarif')||'{}');projects=j.p||[];expenses=j.e||[]}catch(e){}},
-  save(){try{localStorage.setItem('masarif',JSON.stringify({p:projects,e:expenses}))}catch(e){}}
+  load(){try{const j=JSON.parse(localStorage.getItem('masarif')||'{}');projects=j.p||[];expenses=j.e||[];customTypes=Array.isArray(j.t)?j.t.filter(x=>typeof x==='string'):[]}catch(e){}},
+  save(){try{localStorage.setItem('masarif',JSON.stringify({p:projects,e:expenses,t:customTypes}))}catch(e){}}
 };
 /* ---------- receipt photos (IndexedDB, compressed) ---------- */
 const CLIP='<svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>';
@@ -314,7 +324,7 @@ async function backup(){
   toast('بجهّز النسخة…');
   const photos={};
   for(const e of expenses)for(const id of (e.photos||[])){try{const v=await photo.get(id);if(v)photos[id]=v}catch(err){}}
-  const data=JSON.stringify({app:'masarif',v:2,at:new Date().toISOString(),projects,expenses,photos});
+  const data=JSON.stringify({app:'masarif',v:2,at:new Date().toISOString(),projects,expenses,types:customTypes,photos});
   const name='masarif-backup-'+today()+'.json';
   const file=new File([data],name,{type:'application/json'});
   try{
@@ -333,6 +343,8 @@ function restore(file){
     sheet.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',async()=>{
       if(j.photos&&typeof j.photos==='object'){for(const [id,v] of Object.entries(j.photos)){if(typeof v==='string'&&v.startsWith('data:image/')){try{await photo.set(id,v)}catch(err){}}}}
       const clean=a=>a.filter(x=>x&&typeof x.id==='string');
+      const jt=Array.isArray(j.types)?j.types.filter(x=>typeof x==='string'):[];
+      customTypes=b.dataset.r==='replace'?jt:[...new Set([...customTypes,...jt])];
       if(b.dataset.r==='replace'){projects=clean(j.projects);expenses=clean(j.expenses)}
       else{const mp=new Map(projects.map(x=>[x.id,x]));clean(j.projects).forEach(x=>mp.set(x.id,x));projects=[...mp.values()];
         const me=new Map(expenses.map(x=>[x.id,x]));clean(j.expenses).forEach(x=>me.set(x.id,x));expenses=[...me.values()]}
@@ -348,7 +360,7 @@ const sum=a=>a.reduce((s,x)=>s+(+x.amount||0),0);
 function render(){
   const p=cur&&projects.find(x=>x.id===cur);
   if(cur&&!p&&ready)cur=null;
-  $('#home').hidden=!!cur;$('#detail').hidden=!cur;$('#back').style.display=cur?'block':'none';
+  $('#home').hidden=!!cur;$('#detail').hidden=!cur;$('#back').style.display=cur?'block':'none';$('#hact').hidden=!cur;
   const mine=cur?expenses.filter(e=>e.pid===cur):expenses;
   const nowM=ym(today());
   $('#title').textContent=p?p.name:'مصروفاتي';
@@ -362,7 +374,7 @@ function renderHome(){
   const list=[...projects].sort((a,b)=>(a.created||0)-(b.created||0));
   $('#plist').innerHTML=list.map(p=>{
     const ex=expenses.filter(e=>e.pid===p.id);
-    return `<li><button class="proj" data-id="${esc(p.id)}"><span class="ic">${ICON[p.type]||ICON.other}</span><span class="nm">${esc(p.name)}</span><span class="amt">${esc(money(sum(ex)))}</span><span class="cnt">${esc(TYPES[p.type]||'ملف')} — ${nf.format(ex.length)} مصروف</span></button></li>`}).join('')
+    return `<li><button class="proj" data-id="${esc(p.id)}"><span class="ic">${ICON[p.type]||ICON.other}</span><span class="nm">${esc(p.name)}</span><span class="amt">${esc(money(sum(ex)))}</span><span class="cnt">${esc(typeLabel(p.type))} — ${nf.format(ex.length)} مصروف</span></button></li>`}).join('')
   +`<li><button class="proj newf" id="addProj"><b>+</b>ملف جديد</button></li>`;
 }
 let recentN=5;
@@ -424,11 +436,15 @@ function renderDetail(mine){
 /* ---------- sheets ---------- */
 const sheet=$('#sheet'),bg=$('#sheetbg');
 let onSubmit=null;
-function open(html,submit){sheet.innerHTML=html;onSubmit=submit;bg.classList.add('on');
+function open(html,submit){sheet.innerHTML=html;onSubmit=submit;sheet.scrollTop=0;bg.classList.add('on');fitSheet();
   /* focus right away, inside the tap, so iPhone opens the keyboard */
   const f=sheet.querySelector('[autofocus]');if(f){try{f.focus({preventScroll:true})}catch(e){f.focus()}}}
 function close(){if(typeof stopRec==='function')stopRec();bg.classList.remove('on');sheet.innerHTML='';onSubmit=null}
 bg.addEventListener('click',e=>{if(e.target===bg)close()});
+const vv=window.visualViewport;
+function fitSheet(){if(!vv)return;bg.style.height=vv.height+'px';bg.style.top=vv.offsetTop+'px'}
+if(vv){vv.addEventListener('resize',fitSheet);vv.addEventListener('scroll',fitSheet)}
+sheet.addEventListener('focusin',e=>{const t=e.target;if(!t.matches('input,textarea,select'))return;setTimeout(()=>{fitSheet();try{t.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(err){t.scrollIntoView()}},350)});
 sheet.addEventListener('submit',e=>{e.preventDefault();onSubmit&&onSubmit(new FormData(sheet))});
 sheet.addEventListener('pointerdown',e=>{if(e.target.closest('.nxt'))e.preventDefault()});
 sheet.addEventListener('keydown',e=>{
@@ -444,17 +460,40 @@ sheet.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#viewer').classList.contains('on'))$('#vclose').click();else close()}});
 
 function projSheet(p){
-  const t=p?p.type:'project';
+  let t=p?p.type:'project';
   open(`<h3>${p?'تعديل الملف':'ملف جديد'}</h3>
-  <div class="f"><label>النوع</label><div class="chips">
-   <button type="button" class="chip${t==='project'?' on':''}" data-f="type" data-v="project">مشروع</button>
-   <button type="button" class="chip${t==='land'?' on':''}" data-f="type" data-v="land">أرض</button>
-   <button type="button" class="chip${t==='other'?' on':''}" data-f="type" data-v="other">ملف تاني</button></div>
-   <input type="hidden" name="type" value="${t}"></div>
-  <div class="f"><label for="pn">اسم الملف</label><input id="pn" name="name" required autofocus placeholder="مثلاً: عمارة التجمع أو أرض الصف" value="${esc(p?p.name:'')}"></div>
+  <div class="f"><label for="pn">اسم الملف</label><input id="pn" name="name" type="text" enterkeyhint="done" required autofocus placeholder="مثلاً: عمارة التجمع أو أرض الصف" value="${esc(p?p.name:'')}"></div>
+  <div class="f"><label>النوع</label><div class="chips" id="tchips"></div>
+   <div class="row2" id="newType" hidden style="margin-top:8px"><input id="ntIn" type="text" enterkeyhint="done" placeholder="اسم النوع، مثلاً: محل أو مزرعة" style="min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;font-size:16px"><button type="button" class="nxt" id="ntAdd">إضافة</button></div>
+   <input type="hidden" name="type" value="${esc(t)}"></div>
   <div class="btns"><button class="pri">حفظ</button><button type="button" class="sec" data-x="cancel">إلغاء</button></div>`,
-  fd=>{const name=String(fd.get('name')).trim();if(!name)return;
-    put('p',{...(p||{id:uid(),created:Date.now()}),name,type:fd.get('type')});close();toast('اتحفظ ✓')});
+  fd=>{const name=String(fd.get('name')).trim();if(!name){toast('اكتب اسم الملف');return}
+    put('p',{...(p||{id:uid(),created:Date.now()}),name,type:String(fd.get('type')||'project')});close();toast('اتحفظ ✓')});
+  const box=sheet.querySelector('#tchips'),hid=sheet.querySelector('input[name=type]'),row=sheet.querySelector('#newType'),inp=sheet.querySelector('#ntIn');
+  const inUse=n=>projects.some(x=>x.type==='c:'+n&&(!p||x.id!==p.id));
+  const draw=()=>{
+    t=hid.value;
+    box.innerHTML=Object.keys(TYPES).map(k=>`<button type="button" class="chip${t===k?' on':''}" data-f="type" data-v="${k}">${TYPES[k]}</button>`).join('')
+      +allCustom().map(n=>`<button type="button" class="chip${t==='c:'+n?' on':''}" data-f="type" data-v="${esc('c:'+n)}">${esc(n)}${inUse(n)?'':` <span data-rmtype="${esc(n)}" aria-label="شيل النوع" style="opacity:.6;padding-inline-start:4px">✕</span>`}</button>`).join('')
+      +`<button type="button" class="chip" id="ntOpen">+ نوع جديد</button>`;
+  };
+  draw();
+  const addType=()=>{
+    const n=inp.value.trim().replace(/\s+/g,' ').slice(0,30);
+    if(!n){toast('اكتب اسم النوع');inp.focus();return}
+    const same=Object.entries(TYPES).find(([k,v])=>normAr(v)===normAr(n));
+    if(same){hid.value=same[0]}else{if(!allCustom().some(x=>normAr(x)===normAr(n)))customTypes.push(n);hid.value='c:'+(allCustom().find(x=>normAr(x)===normAr(n))||n);local.save()}
+    inp.value='';row.hidden=true;draw();toast('اتضاف النوع ✓');
+  };
+  box.addEventListener('click',ev=>{
+    const rm=ev.target.closest('[data-rmtype]');
+    if(rm){ev.stopPropagation();const n=rm.dataset.rmtype;customTypes=customTypes.filter(x=>x!==n);local.save();if(hid.value==='c:'+n)hid.value='project';draw();toast('اتشال النوع');return}
+    if(ev.target.closest('#ntOpen')){ev.stopPropagation();row.hidden=false;inp.focus();return}
+    setTimeout(draw,0);
+  });
+  sheet.querySelector('#ntAdd').addEventListener('pointerdown',ev=>ev.preventDefault());
+  sheet.querySelector('#ntAdd').addEventListener('click',addType);
+  inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();addType()}});
 }
 function expSheet(e,draft){
   const v=e||draft||null;
