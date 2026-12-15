@@ -172,6 +172,7 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .tbl .a{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;width:1%}
 .tbl .t{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums;width:1%}
 .tbl .d span{display:block;font-size:12px;color:var(--mut)}
+.tbl .d .its{border-inline-start:2px solid var(--y);padding-inline-start:8px;margin:4px 0;line-height:1.7}
 .tbl tfoot td{font-weight:700;border:0;background:var(--y);color:var(--yi);padding:12px 6px}
 .tbl tfoot td:first-child{border-radius:0 12px 12px 0}.tbl tfoot td:last-child{border-radius:12px 0 0 12px}
 .tbl .act{width:1%;white-space:nowrap;padding-inline:0}
@@ -243,6 +244,14 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .viewer .vb{display:flex;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));justify-content:space-between;align-items:center;color:#fff}
 .viewer button{background:#fff;color:#000;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:700}
 .viewer .top{padding:calc(10px + env(safe-area-inset-top)) 16px 0;justify-content:flex-start}
+.items{display:grid;gap:8px;margin-top:8px}
+.it{display:grid;grid-template-columns:7.5em minmax(0,1fr) 36px;gap:6px;align-items:center}
+.it input{min-height:44px!important;padding:6px 10px!important}
+.it .ia{font-weight:700;font-variant-numeric:tabular-nums}
+.it .x{width:36px;height:36px;border:0;border-radius:50%;background:var(--bg);color:var(--red);font-size:15px;padding:0}
+.addit{margin-top:8px;border:1px dashed var(--line);background:transparent;border-radius:12px;min-height:44px;width:100%;font-size:15px;color:var(--ink)}
+.sumnote{font-size:13px;color:var(--mut)}
+#xa[readonly]{background:var(--bg);border-style:dashed}
 .row2{display:flex;gap:8px;align-items:stretch}
 .row2>input{flex:1}
 .nxt{flex:none;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700;padding:0 16px;min-height:48px;font-size:16px}
@@ -519,13 +528,13 @@ let editId=null,delId=null;
 function rowHTML(e){
   const id=esc(e.id);
   if(e.id===editId)return `<tr class="ed" data-row="${id}"><td colspan="4"><div class="g">
-    <input name="a" inputmode="decimal" value="${esc(e.amount)}" aria-label="المبلغ">
+    <input name="a" inputmode="decimal" value="${esc(e.amount)}" aria-label="المبلغ"${e.items&&e.items.length?' readonly title="مجموع المبالغ — عدّلها من فورمة المصروف"':''}>
     <input name="t" type="date" value="${esc(e.date)}" aria-label="التاريخ">
     <textarea name="d" aria-label="البيان">${esc(e.desc)}</textarea></div>
     <div class="ab"><button type="button" class="pri" data-act="save" data-id="${id}">حفظ</button><button type="button" class="sec" data-act="cancel">إلغاء</button></div></td></tr>`;
   if(e.id===delId)return `<tr class="cf" data-row="${id}"><td colspan="4"><p>تمسح «${esc(e.desc)}» بـ ${esc(money(e.amount))}؟</p>
     <div class="ab"><button type="button" class="dbtn" data-act="really" data-id="${id}">أيوه امسح</button><button type="button" class="sec" data-act="cancel">لأ</button></div></td></tr>`;
-  return `<tr data-id="${id}"><td class="a">${esc(money(e.amount))}</td><td class="t">${esc(shortDate(e.date))}</td><td class="d">${esc(e.desc)}${e.photos&&e.photos.length?CLIP:''}${e.cat?`<span>${esc(e.cat)}</span>`:''}</td><td class="act"><button type="button" class="ib" data-act="edit" data-id="${id}" aria-label="تعديل">${PEN}</button><button type="button" class="ib dl" data-act="del" data-id="${id}" aria-label="حذف">${BIN}</button></td></tr>`;
+  return `<tr data-id="${id}"><td class="a">${esc(money(e.amount))}</td><td class="t">${esc(shortDate(e.date))}</td><td class="d">${esc(e.desc)}${e.photos&&e.photos.length?CLIP:''}${e.items&&e.items.length?`<span class="its">${e.items.map(x=>`${esc(money(x.amount))}${x.desc?' — '+esc(x.desc):''}`).join('<br>')}</span>`:''}${e.cat?`<span>${esc(e.cat)}</span>`:''}</td><td class="act"><button type="button" class="ib" data-act="edit" data-id="${id}" aria-label="تعديل">${PEN}</button><button type="button" class="ib dl" data-act="del" data-id="${id}" aria-label="حذف">${BIN}</button></td></tr>`;
 }
 const toNum=s=>parseFloat(String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').replace(/[^\d.]/g,''));
 function renderDetail(mine){
@@ -534,7 +543,7 @@ function renderDetail(mine){
   sel.innerHTML='<option value="">كل الشهور</option>'+months.map(m=>`<option value="${esc(m)}">${esc(monthName(m))}</option>`).join('');
   if(months.includes(keep))sel.value=keep;
   const q=$('#q').value.trim();
-  const rows=mine.filter(e=>(!sel.value||ym(e.date)===sel.value)&&(!q||(e.desc+' '+(e.cat||'')).includes(q)))
+  const rows=mine.filter(e=>(!sel.value||ym(e.date)===sel.value)&&(!q||(e.desc+' '+(e.cat||'')+' '+(e.items||[]).map(x=>x.desc).join(' ')).includes(q)))
     .sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
   $('#xfoot').innerHTML=rows.length?`<tr><td class="a">${esc(money(sum(rows)))}</td><td colspan="3">المجموع${sel.value||q?' (حسب الفلتر)':''} — ${nf.format(rows.length)} مصروف</td></tr>`:'';
   if(!rows.length){$('#xlist').innerHTML=`<tr class="e"><td colspan="4">${mine.length?'مفيش نتايج':'مفيش مصروفات في الملف ده لسه.<br>اضغط «+ مصروف جديد» تحت.'}</td></tr>`;return}
@@ -628,8 +637,37 @@ function expSheet(e,draft,onSaved){
     drawPics();
   },0);
   const pid=(v&&v.pid)||cur||projects[0].id;
+  let items=(v&&Array.isArray(v.items)?v.items:[]).map(x=>({amount:x.amount,desc:x.desc||''}));
+  const itemsTotal=()=>Math.round(items.reduce((s,x)=>s+(toNum(x.amount)||0),0)*100)/100;
+  const syncMain=()=>{
+    const xa=sheet.querySelector('#xa'),lb=sheet.querySelector('#xaL');if(!xa)return;
+    if(items.length){xa.readOnly=true;xa.value=itemsTotal()||'';lb.innerHTML='المبلغ (جنيه) <span class="sumnote">— مجموع '+nf.format(items.length)+' مبالغ</span>'}
+    else{xa.readOnly=false;lb.textContent='المبلغ (جنيه)'}
+  };
+  const drawItems=focusLast=>{
+    const box=sheet.querySelector('#items');if(!box)return;
+    box.innerHTML=items.map((x,i)=>`<div class="it"><input class="ia" data-i="${i}" data-k="amount" type="text" inputmode="decimal" placeholder="المبلغ" value="${x.amount!=null&&x.amount!==''?esc(x.amount):''}" aria-label="مبلغ ${i+1}"><input data-i="${i}" data-k="desc" type="text" enterkeyhint="next" placeholder="بيانه" value="${esc(x.desc)}" aria-label="بيان ${i+1}"><button type="button" class="x" data-rmi="${i}" aria-label="شيل المبلغ ده">✕</button></div>`).join('');
+    syncMain();
+    if(focusLast){const f=box.querySelectorAll('.ia');const t=f[f.length-1];t&&t.focus()}
+  };
+  setTimeout(()=>{
+    const box=sheet.querySelector('#items');if(!box)return;
+    box.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.i==null)return;items[+t.dataset.i][t.dataset.k]=t.value;syncMain()});
+    box.addEventListener('keydown',ev=>{const t=ev.target;if(ev.key!=='Enter'||t.dataset.i==null)return;ev.preventDefault();
+      if(t.dataset.k==='amount'){t.nextElementSibling.focus()}else{const nx=box.querySelector(`.ia[data-i="${+t.dataset.i+1}"]`);if(nx)nx.focus();else{items.push({amount:'',desc:''});drawItems(true)}}});
+    box.addEventListener('click',ev=>{const r=ev.target.closest('[data-rmi]');if(!r)return;const i=+r.dataset.rmi;const last=items.length===1?items[0]:null;items.splice(i,1);drawItems();if(last){const xa=sheet.querySelector('#xa');xa.value=toNum(last.amount)||''}});
+    const add=sheet.querySelector('#addIt');
+    add.addEventListener('pointerdown',ev=>ev.preventDefault());
+    add.addEventListener('click',()=>{
+      if(!items.length){const xa=sheet.querySelector('#xa'),xd=sheet.querySelector('#xd');const a=toNum(xa.value);if(a>0)items.push({amount:a,desc:xd.value.trim()})}
+      items.push({amount:'',desc:''});drawItems(true);
+    });
+    drawItems();
+  },0);
   open(`<h3>${e?'تعديل المصروف':'مصروف جديد'}</h3>
-  <div class="f"><label for="xa">المبلغ (جنيه)</label><div class="row2"><input id="xa" class="big" name="amount" type="text" inputmode="decimal" enterkeyhint="next" required autofocus placeholder="0" value="${v&&v.amount!=null?esc(v.amount):''}"><button type="button" class="nxt" data-next="xd">التالي ←</button></div></div>
+  <div class="f"><label for="xa" id="xaL">المبلغ (جنيه)</label><div class="row2"><input id="xa" class="big" name="amount" type="text" inputmode="decimal" enterkeyhint="next" required autofocus placeholder="0" value="${v&&v.amount!=null?esc(v.amount):''}"><button type="button" class="nxt" data-next="xd">التالي ←</button></div>
+    <div class="items" id="items"></div>
+    <button type="button" class="addit" id="addIt">+ إضافة مبلغ تاني ببيان مختلف</button></div>
   <div class="f"><label for="xt">التاريخ</label><input id="xt" type="date" name="date" required value="${esc(v&&v.date?v.date:today())}">
     <div class="dq"><button type="button" class="chip" data-day="0">النهارده</button><button type="button" class="chip" data-day="1">امبارح</button><button type="button" class="chip" data-day="2">أول امبارح</button></div></div>
   <div class="f"><label for="xd">البيان</label><input id="xd" name="desc" type="text" enterkeyhint="done" required placeholder="مثلاً: ٢٠ شيكارة أسمنت" value="${v?esc(v.desc||''):''}"></div>
@@ -639,11 +677,15 @@ function expSheet(e,draft,onSaved){
   <div class="btns"><button class="pri">حفظ</button>${e?`<button type="button" class="sec danger" data-x="del" data-kind="e" data-id="${esc(e.id)}">حذف</button>`:`<button type="button" class="sec" data-x="cancel">إلغاء</button>`}</div>`,
   async fd=>{
     const raw=String(fd.get('amount')).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').replace(/[^\d.]/g,'');
-    const amount=parseFloat(raw);const desc=String(fd.get('desc')).trim();
+    const its=items.map(x=>({amount:toNum(x.amount),desc:String(x.desc||'').trim()})).filter(x=>x.amount>0);
+    if(items.some(x=>String(x.amount).trim()&&!(toNum(x.amount)>0))){toast('فيه مبلغ مكتوب غلط');return}
+    const amount=its.length?Math.round(its.reduce((s,x)=>s+x.amount,0)*100)/100:parseFloat(raw);
+    let desc=String(fd.get('desc')).trim();
+    if(!desc&&its.length)desc=its.map(x=>x.desc).filter(Boolean).join('، ');
     if(!(amount>0)){toast('اكتب المبلغ صح');return}if(!desc){toast('اكتب البيان');return}
     for(const p of pics)if(p.fresh){try{await photo.set(p.id,p.data)}catch(err){toast('مساحة الموبايل مش كفاية للصورة')}}
     removed.forEach(photo.del);
-    put('e',{...(e||{id:uid(),created:Date.now()}),amount,desc,date:String(fd.get('date')),pid:String(fd.get('pid')),cat:String(fd.get('cat')||''),photos:pics.map(p=>p.id)});
+    put('e',{...(e||{id:uid(),created:Date.now()}),amount,desc,date:String(fd.get('date')),pid:String(fd.get('pid')),cat:String(fd.get('cat')||''),photos:pics.map(p=>p.id),items:its.length?its:undefined});
     close();toast('اتسجل ✓');
     if(onSaved)onSaved();
   });
@@ -837,7 +879,7 @@ $('#xlist').addEventListener('click',e=>{
       const tr=a.closest('tr');const x=expenses.find(y=>y.id===id);if(!x)return;
       const amount=toNum(tr.querySelector('[name=a]').value),desc=tr.querySelector('[name=d]').value.trim(),date=tr.querySelector('[name=t]').value;
       if(!(amount>0)){toast('اكتب المبلغ صح');return}if(!desc){toast('اكتب البيان');return}if(!date){toast('اختار التاريخ');return}
-      editId=null;put('e',{...x,amount,desc,date});toast('اتعدّل ✓');
+      editId=null;put('e',{...x,amount:x.items&&x.items.length?x.amount:amount,desc,date});toast('اتعدّل ✓');
     }
     return;
   }
@@ -853,7 +895,7 @@ $('#delProj').addEventListener('click',()=>{const p=projects.find(x=>x.id===cur)
 $('#copyCsv').addEventListener('click',async()=>{
   const p=projects.find(x=>x.id===cur);const rows=expenses.filter(e=>e.pid===cur).sort((a,b)=>a.date.localeCompare(b.date));
   const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-  const csv=['المبلغ\tالتاريخ\tالبيان\tالتصنيف',...rows.map(e=>[e.amount,e.date,e.desc.replace(/\s+/g,' '),e.cat||''].join('\t')),sum(rows)+'\t\tالمجموع\t'].join('\n');
+  const csv=['المبلغ\tالتاريخ\tالبيان\tالتصنيف',...rows.map(e=>[e.amount,e.date,(e.desc+(e.items&&e.items.length?' ('+e.items.map(x=>x.amount+(x.desc?' '+x.desc:'')).join(' + ')+')':'')).replace(/\s+/g,' '),e.cat||''].join('\t')),sum(rows)+'\t\tالمجموع\t'].join('\n');
   try{await navigator.clipboard.writeText(csv);toast('اتنسخ — الصقه في إكسل')}catch(err){toast('النسخ مش متاح هنا')}
 });
 
