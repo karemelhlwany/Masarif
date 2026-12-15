@@ -54,6 +54,7 @@ header{padding:calc(18px + env(safe-area-inset-top)) 0 6px}
       <button id="delProj" class="dl" aria-label="حذف الملف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
     </div>
   </div>
+  <div id="filesTop"><h2>الملفات</h2><ul class="plist" id="plist"></ul></div>
   <div class="hero">
     <small id="heroLbl">إجمالي كل الملفات</small>
     <b id="heroTotal">٠</b>
@@ -149,8 +150,6 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
     <div class="seg" role="group" aria-label="الفترة"><button type="button" data-per="all" class="on">كل الوقت</button><button type="button" data-per="month">الشهر ده</button></div>
     <div id="cbody"></div>
   </section>
-  <h2>الملفات</h2>
-  <ul class="plist" id="plist"></ul>
   <h2>النسخ الاحتياطي</h2>
   <div class="more" style="margin-top:0">
     <button class="ghost" id="bk">⬆️ نسخ احتياطي</button>
@@ -386,7 +385,7 @@ const sum=a=>a.reduce((s,x)=>s+(+x.amount||0),0);
 function render(){
   const p=cur&&projects.find(x=>x.id===cur);
   if(cur&&!p&&ready)cur=null;
-  $('#home').hidden=!!cur;$('#detail').hidden=!cur;$('#back').style.display=cur?'block':'none';$('#hact').hidden=!cur;
+  $('#home').hidden=!!cur;$('#detail').hidden=!cur;$('#back').style.display=cur?'block':'none';$('#hact').hidden=!cur;$('#filesTop').hidden=!!cur;
   const mine=cur?expenses.filter(e=>e.pid===cur):expenses;
   const nowM=ym(today());
   $('#title').textContent=p?p.name:'مصروفاتي';
