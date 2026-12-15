@@ -159,6 +159,9 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
     <label class="ghost" style="flex:1 1 140px;display:flex;align-items:center;justify-content:center;cursor:pointer">⬇️ استرجاع<input type="file" id="rs" accept=".json,application/json" hidden></label>
   </div>
   <p style="font-size:13px;color:var(--mut);margin:8px 2px">البيانات محفوظة على الموبايل ده بس. اعمل نسخة احتياطية كل أسبوع وابعتها لنفسك على واتساب أو احفظها في iCloud.</p>
+  <h2>الحماية بالباسورد</h2>
+  <div class="more" style="margin-top:0" id="lockSet"></div>
+  <p style="font-size:13px;color:var(--mut);margin:8px 2px" id="lockNote"></p>
 </main>
 
 <style>
@@ -282,6 +285,29 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 
 <div class="sheetbg" id="sheetbg">
   <form class="sheet" id="sheet" autocomplete="off"></form>
+</div>
+<style>
+.lock{position:fixed;inset:0;z-index:40;background:var(--y);color:var(--yi);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top)) 24px 24px;text-align:center}
+.lock[hidden]{display:none!important}
+.lock .lk{width:64px;height:64px;border-radius:20px;background:var(--yi);color:var(--y);display:grid;place-items:center;margin-bottom:14px}
+.lock .lk svg{width:32px;height:32px}
+.lock h1{margin:0 0 4px;font-size:26px}
+.lock p{margin:0 0 18px;font-size:15px;opacity:.75}
+.lock form{width:100%;max-width:320px;display:grid;gap:10px}
+.lock input{min-height:52px;border:2px solid var(--yi);background:#fff;color:#101418;border-radius:14px;padding:10px 14px;font-size:18px;text-align:center;width:100%}
+.lock button{min-height:52px;border:0;border-radius:14px;background:var(--yi);color:var(--y);font-size:17px;font-weight:700}
+.lock .lnk2{background:transparent;color:var(--yi);font-weight:500;text-decoration:underline;min-height:44px;font-size:15px}
+.lock .err{color:#b3261e;font-weight:700;min-height:22px;margin:0;opacity:1}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.code{font:700 22px/1.4 ui-monospace,Menlo,monospace;letter-spacing:2px;background:var(--card);border-radius:14px;padding:14px;text-align:center;direction:ltr;margin:8px 0 12px;user-select:all}
+.emails{display:grid;gap:8px}
+</style>
+<div class="lock" id="lock" hidden role="dialog" aria-label="قفل التطبيق">
+  <div class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+  <h1>مصروفاتي</h1>
+  <p id="lockMsg">اكتب الباسورد عشان تفتح</p>
+  <form id="lockForm" autocomplete="off"></form>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <div class="viewer" id="viewer"><div class="vb top"><button id="vclose">✕ قفل</button></div><img id="vimg" alt="صورة الفاتورة"><div class="vb"><button id="vprev">→</button><span id="vcount"></span><button id="vnext">←</button></div></div>
@@ -922,6 +948,151 @@ function startRec(vt,draw){
   }catch(e){rec=null;st&&(st.textContent='التسجيل مش متاح — دوس على 🎙 اللي في الكيبورد');vt.focus()}
 }
 
+/* ---------- password lock (PBKDF2 hash on this phone; recovery code) ---------- */
+const LKEY='masarif_lock';
+const lockCfg=()=>{try{return JSON.parse(localStorage.getItem(LKEY)||'null')}catch(e){return null}};
+const saveLock=c=>{try{c?localStorage.setItem(LKEY,JSON.stringify(c)):localStorage.removeItem(LKEY)}catch(e){toast('ماقدرتش أحفظ الإعداد')}};
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const randB=n=>crypto.getRandomValues(new Uint8Array(n));
+async function hashPw(pw,saltB64){
+  const salt=Uint8Array.from(atob(saltB64),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(String(pw).normalize('NFC')),'PBKDF2',false,['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},key,256));
+}
+const normCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function newCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const r=randB(16);let s='';for(let i=0;i<16;i++){s+=A[r[i]%A.length];if(i%4===3&&i<15)s+='-'}return s}
+async function makeLock(pw,emails){
+  const salt=b64(randB(16)),rsalt=b64(randB(16)),code=newCode();
+  const c={salt,hash:await hashPw(pw,salt),rsalt,rhash:await hashPw(normCode(code),rsalt),emails:emails||[],fails:0,until:0};
+  saveLock(c);return code;
+}
+let unlocked=false,hiddenAt=0;
+function showLock(mode){
+  const c=lockCfg();if(!c){$('#lock').hidden=true;unlocked=true;return}
+  unlocked=false;close();$('#lock').hidden=false;
+  const f=$('#lockForm'),msg=$('#lockMsg');
+  if(mode==='reset'){
+    msg.textContent='اكتب كود الاسترجاع اللي في الإيميل، وبعدين الباسورد الجديد';
+    f.innerHTML=`<input id="lkCode" type="text" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" dir="ltr" aria-label="كود الاسترجاع">
+      <input id="lkNew" type="password" placeholder="باسورد جديد" aria-label="باسورد جديد"><input id="lkNew2" type="password" placeholder="الباسورد تاني" aria-label="تأكيد الباسورد">
+      <p class="err" id="lkErr"></p><button>غيّر الباسورد وافتح</button><button type="button" class="lnk2" id="lkBack">رجوع</button>
+      <button type="button" class="lnk2" id="lkWipe" style="font-size:13px;opacity:.7">ضيّعت الكود كمان؟</button>`;
+    f.querySelector('#lkBack').onclick=()=>showLock();
+    f.querySelector('#lkWipe').onclick=()=>wipeAsk();
+    f.onsubmit=async ev=>{ev.preventDefault();
+      const code=f.querySelector('#lkCode').value,p1=f.querySelector('#lkNew').value,p2=f.querySelector('#lkNew2').value,er=f.querySelector('#lkErr');
+      if(p1.length<4){er.textContent='الباسورد لازم ٤ حروف أو أرقام على الأقل';return}
+      if(p1!==p2){er.textContent='الباسورد مش زي بعضه';return}
+      const cc=lockCfg();if(await hashPw(normCode(code),cc.rsalt)!==cc.rhash){er.textContent='الكود غلط';f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');return}
+      const nc=await makeLock(p1,cc.emails);unlock();showCode(nc,'اتغيّر الباسورد ✓ — ده كود الاسترجاع الجديد، والقديم مابقاش شغال');
+    };
+    setTimeout(()=>f.querySelector('#lkCode').focus(),50);return;
+  }
+  msg.textContent='اكتب الباسورد عشان تفتح';
+  f.innerHTML=`<input id="lkPw" type="password" placeholder="الباسورد" aria-label="الباسورد" autocomplete="current-password"><p class="err" id="lkErr"></p><button>افتح</button><button type="button" class="lnk2" id="lkForgot">نسيت الباسورد؟</button>`;
+  f.querySelector('#lkForgot').onclick=()=>showLock('reset');
+  f.onsubmit=async ev=>{ev.preventDefault();
+    const cc=lockCfg(),er=f.querySelector('#lkErr'),inp=f.querySelector('#lkPw');
+    if(cc.until>Date.now()){er.textContent='استنى '+nf.format(Math.ceil((cc.until-Date.now())/1000))+' ثانية وجرّب تاني';return}
+    if(await hashPw(inp.value,cc.salt)===cc.hash){cc.fails=0;cc.until=0;saveLock(cc);unlock();return}
+    cc.fails=(cc.fails||0)+1;if(cc.fails>=5){cc.until=Date.now()+30000*Math.pow(2,Math.min(cc.fails-5,5))}saveLock(cc);
+    er.textContent=cc.fails>=5?'باسورد غلط كتير — استنى شوية':'الباسورد غلط';inp.value='';f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');
+  };
+  setTimeout(()=>{const i=f.querySelector('#lkPw');i&&i.focus()},50);
+}
+function unlock(){unlocked=true;$('#lock').hidden=true;$('#lockForm').innerHTML='';if(!ready)init();else render()}
+function wipeAsk(){
+  $('#lock').hidden=true;
+  open(`<h3>مسح كل حاجة والبدء من جديد</h3><p>من غير الباسورد أو الكود، الطريقة الوحيدة إنك تمسح كل البيانات اللي على الموبايل وتبدأ من الأول. بعدها تقدر ترجّع آخر نسخة احتياطية عندك من زرار «استرجاع».</p><p>اكتب كلمة <b>امسح</b> عشان تأكد:</p>
+  <div class="f"><input id="wipeIn" type="text" aria-label="اكتب امسح"></div>
+  <div class="btns"><button class="sec danger" style="background:var(--red);color:#fff">امسح كل حاجة</button><button type="button" class="pri" id="wipeNo">لأ، رجوع</button></div>`,
+  async()=>{if(normAr(sheet.querySelector('#wipeIn').value.trim())!==normAr('امسح')){toast('اكتب كلمة امسح');return}
+    try{localStorage.removeItem('masarif');localStorage.removeItem(LKEY);localStorage.removeItem('masarif_backup');const ks=await photo.all();for(const k of ks||[])await photo.del(k)}catch(e){}
+    projects=[];expenses=[];reminders=[];customTypes=[];close();unlock();toast('اتمسح كل حاجة');});
+  sheet.querySelector('#wipeNo').onclick=()=>{close();showLock('reset')};
+}
+function mailCode(code,emails){
+  const body='كود استرجاع باسورد تطبيق مصروفاتي:\n\n'+code+'\n\nلو نسيت الباسورد: افتح التطبيق ← نسيت الباسورد؟ ← اكتب الكود ده.\nماتبعتش الكود ده لحد.';
+  location.href='mailto:'+emails.map(encodeURIComponent).join(',')+'?subject='+encodeURIComponent('كود استرجاع مصروفاتي')+'&body='+encodeURIComponent(body);
+}
+function showCode(code,head){
+  const c=lockCfg();const em=(c&&c.emails)||[];
+  open(`<h3>${esc(head||'كود الاسترجاع')}</h3>
+  <p>ده الكود اللي هتفتح بيه لو نسيت الباسورد. <b>مش هيظهر تاني</b>، فابعته لإيميلك دلوقتي.</p>
+  <div class="code">${esc(code)}</div>
+  <div class="btns" style="flex-direction:column">
+    ${em.length?`<button type="button" class="pri" id="cMail">ابعته على ${em.length>1?'الإيميلات':'الإيميل'}</button><div class="hint" dir="ltr" style="text-align:center;margin:0">${em.map(esc).join('<br>')}</div>`:''}
+    <button type="button" class="sec" id="cCopy">انسخ الكود</button>
+    <button type="button" class="sec" id="cDone">حفظته ✓</button></div>
+  <p class="hint" style="margin-top:10px">زرار الإيميل بيفتح رسالة جاهزة في تطبيق الإيميل — دوس «إرسال» فيها.</p>`,null);
+  const m=sheet.querySelector('#cMail');if(m)m.onclick=()=>mailCode(code,em);
+  sheet.querySelector('#cCopy').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('اتنسخ ✓')}catch(e){toast('اضغط على الكود مطوّل وانسخه')}};
+  sheet.querySelector('#cDone').onclick=()=>{close();renderLockSet()};
+}
+const emailOk=s=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+function emailsHTML(list){return list.map((x,i)=>`<div class="row2"><input type="email" inputmode="email" autocapitalize="off" dir="ltr" data-em="${i}" placeholder="name@example.com" value="${esc(x)}" aria-label="إيميل ${i+1}">${i?`<button type="button" class="x" data-rme="${i}" style="width:44px;border:0;border-radius:12px;background:var(--card);color:var(--red)">✕</button>`:''}</div>`).join('')}
+function wireEmails(list){
+  const box=sheet.querySelector('#ems');const draw=()=>{box.innerHTML=emailsHTML(list)};draw();
+  box.addEventListener('input',e=>{const t=e.target;if(t.dataset.em!=null)list[+t.dataset.em]=t.value.trim()});
+  box.addEventListener('click',e=>{const r=e.target.closest('[data-rme]');if(r){list.splice(+r.dataset.rme,1);draw()}});
+  sheet.querySelector('#addEm').onclick=()=>{list.push('');draw();const ins=box.querySelectorAll('input');ins[ins.length-1].focus()};
+}
+function lockSetupSheet(){
+  const emails=[''];
+  open(`<h3>حماية التطبيق بباسورد</h3>
+  <div class="f"><label for="np1">الباسورد</label><input id="np1" type="password" autocomplete="new-password" autofocus placeholder="٤ حروف أو أرقام على الأقل"></div>
+  <div class="f"><label for="np2">الباسورد تاني</label><input id="np2" type="password" autocomplete="new-password"></div>
+  <div class="f"><label>الإيميل اللي هيتبعتله كود الاسترجاع</label><div class="emails" id="ems"></div><button type="button" class="addit" id="addEm">+ إضافة إيميل تاني</button></div>
+  <div class="btns"><button class="pri">فعّل الباسورد</button><button type="button" class="sec" data-x="cancel">إلغاء</button></div>`,
+  async()=>{
+    const p1=sheet.querySelector('#np1').value,p2=sheet.querySelector('#np2').value;
+    if(p1.length<4){toast('الباسورد لازم ٤ على الأقل');return}if(p1!==p2){toast('الباسورد مش زي بعضه');return}
+    const em=emails.map(x=>x.trim()).filter(Boolean);if(!em.length){toast('اكتب إيميل واحد على الأقل');return}
+    if(em.some(x=>!emailOk(x))){toast('فيه إيميل مكتوب غلط');return}
+    try{const code=await makeLock(p1,em);unlocked=true;renderLockSet();showCode(code,'اتفعّل الباسورد ✓')}catch(e){toast('الجهاز مش داعم التشفير — افتح التطبيق من لينك https')}
+  });
+  wireEmails(emails);
+}
+function lockChangeSheet(){
+  open(`<h3>تغيير الباسورد</h3>
+  <div class="f"><label for="op">الباسورد الحالي</label><input id="op" type="password" autofocus></div>
+  <div class="f"><label for="np1">الباسورد الجديد</label><input id="np1" type="password" autocomplete="new-password"></div>
+  <div class="f"><label for="np2">الباسورد الجديد تاني</label><input id="np2" type="password" autocomplete="new-password"></div>
+  <div class="btns"><button class="pri">غيّر</button><button type="button" class="sec" data-x="cancel">إلغاء</button></div>`,
+  async()=>{const c=lockCfg();const o=sheet.querySelector('#op').value,p1=sheet.querySelector('#np1').value,p2=sheet.querySelector('#np2').value;
+    if(await hashPw(o,c.salt)!==c.hash){toast('الباسورد الحالي غلط');return}
+    if(p1.length<4){toast('الباسورد لازم ٤ على الأقل');return}if(p1!==p2){toast('الباسورد الجديد مش زي بعضه');return}
+    c.salt=b64(randB(16));c.hash=await hashPw(p1,c.salt);saveLock(c);close();toast('اتغيّر الباسورد ✓')});
+}
+function lockEmailsSheet(){
+  const c=lockCfg();const emails=(c.emails&&c.emails.length?c.emails:['']).slice();
+  open(`<h3>إيميلات الاسترجاع</h3><p class="hint">لما تحفظ، هيتعمل كود استرجاع جديد يتبعت للإيميلات دي، والكود القديم هيبطل.</p>
+  <div class="f"><label for="op">الباسورد الحالي</label><input id="op" type="password" autofocus></div>
+  <div class="f"><label>الإيميلات</label><div class="emails" id="ems"></div><button type="button" class="addit" id="addEm">+ إضافة إيميل تاني</button></div>
+  <div class="btns"><button class="pri">احفظ وابعت كود جديد</button><button type="button" class="sec" data-x="cancel">إلغاء</button></div>`,
+  async()=>{const cc=lockCfg();if(await hashPw(sheet.querySelector('#op').value,cc.salt)!==cc.hash){toast('الباسورد غلط');return}
+    const em=emails.map(x=>x.trim()).filter(Boolean);if(!em.length){toast('اكتب إيميل واحد على الأقل');return}if(em.some(x=>!emailOk(x))){toast('فيه إيميل مكتوب غلط');return}
+    const code=newCode();cc.rsalt=b64(randB(16));cc.rhash=await hashPw(normCode(code),cc.rsalt);cc.emails=em;saveLock(cc);renderLockSet();showCode(code,'اتحفظت الإيميلات ✓ — ده كود الاسترجاع الجديد')});
+  wireEmails(emails);
+}
+function lockOffSheet(){
+  open(`<h3>شيل الباسورد</h3><p>التطبيق هيفتح من غير باسورد.</p><div class="f"><label for="op">الباسورد الحالي</label><input id="op" type="password" autofocus></div>
+  <div class="btns"><button class="sec danger">شيل الباسورد</button><button type="button" class="pri" data-x="cancel">لأ</button></div>`,
+  async()=>{const c=lockCfg();if(await hashPw(sheet.querySelector('#op').value,c.salt)!==c.hash){toast('الباسورد غلط');return}saveLock(null);close();renderLockSet();toast('اتشال الباسورد')});
+}
+function renderLockSet(){
+  const c=lockCfg(),box=$('#lockSet'),note=$('#lockNote');if(!box)return;
+  if(!c){box.innerHTML=`<button class="ghost" id="lkOn">🔒 فعّل الباسورد</button>`;note.textContent='محدش هيقدر يفتح التطبيق ويشوف المصروفات غير بالباسورد.';box.querySelector('#lkOn').onclick=lockSetupSheet;return}
+  box.innerHTML=`<button class="ghost" id="lkNow">🔒 اقفل دلوقتي</button><button class="ghost" id="lkCh">تغيير الباسورد</button><button class="ghost" id="lkEm">إيميلات الاسترجاع</button><button class="ghost danger" id="lkOff">شيل الباسورد</button>`;
+  note.textContent='التطبيق بيتقفل لوحده لو سبته أكتر من دقيقة. كود الاسترجاع متبعت لـ: '+((c.emails||[]).join('، ')||'—');
+  box.querySelector('#lkNow').onclick=()=>showLock();box.querySelector('#lkCh').onclick=lockChangeSheet;box.querySelector('#lkEm').onclick=lockEmailsSheet;box.querySelector('#lkOff').onclick=lockOffSheet;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();if(lockCfg())document.body.style.visibility='hidden';return}
+  document.body.style.visibility='';
+  if(lockCfg()&&unlocked&&Date.now()-hiddenAt>60000)showLock();
+});
+
 /* ---------- events ---------- */
 $('#fab').addEventListener('click',()=>expSheet());
 $('#addRem').addEventListener('click',()=>remSheet());
@@ -979,7 +1150,8 @@ $('#vnext').addEventListener('click',()=>{vI=(vI+1)%vList.length;vShow()});
 $('#vprev').addEventListener('click',()=>{vI=(vI-1+vList.length)%vList.length;vShow()});
 $('#rs').addEventListener('change',e=>{const f=e.target.files[0];if(f)restore(f);e.target.value=''});
 
-init();
+renderLockSet();
+if(lockCfg())showLock();else{unlocked=true;init()}
 }
 </script>
 </body>
