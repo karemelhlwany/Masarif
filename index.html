@@ -116,6 +116,30 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .lnk{border:0;background:transparent;color:var(--mut);font-size:14px;min-height:44px;padding:0 4px;text-decoration:underline}
 </style>
 <main class="wrap" id="home">
+<style>
+.rem{margin-top:6px}
+.rem h2{margin:10px 0 8px}
+.rems{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;background:var(--card);border-radius:14px;padding:10px 12px;border-inline-start:5px solid var(--line)}
+.rm.late{border-inline-start-color:var(--red)}
+.rm.today{border-inline-start-color:#f5b700}
+.rm .tt{border:0;background:transparent;text-align:start;padding:0;min-height:44px;display:block}
+.rm .tt b{display:block;font-weight:700;line-height:1.35}
+.rm .tt span{font-size:13px;color:var(--mut)}
+.rm .tt .st{font-weight:700}
+.rm.late .st{color:var(--red)}
+.rm .ra{display:flex;gap:6px}
+.rm .ra button{min-height:40px;border:0;border-radius:10px;padding:0 10px;font-size:14px;font-weight:700}
+.paid{background:var(--ink);color:var(--bg)}
+.cal{background:var(--bg);color:var(--ink);width:40px;padding:0!important;display:grid;place-items:center}
+.cal svg{width:19px;height:19px}
+.addr{border:1px solid var(--line);background:transparent;border-radius:12px;padding:6px 12px;min-height:40px;font-size:14px}
+.remempty{font-size:14px;color:var(--mut);margin:0}
+</style>
+  <section class="rem" id="remSec">
+    <h2>تذكيرات الدفع <button type="button" class="addr" id="addRem">+ تذكير</button></h2>
+    <ul class="rems" id="remList"></ul>
+  </section>
   <section class="recent" id="recent" hidden>
     <h2>آخر المصروفات المسجلة <button type="button" class="lnk" id="moreRecent">عرض أكتر</button></h2>
     <ul class="rl" id="rlist"></ul>
@@ -261,12 +285,12 @@ const typeLabel=t=>TYPES[t]||(String(t||'').startsWith('c:')?String(t).slice(2):
 function allCustom(){const s=new Set(customTypes);projects.forEach(p=>{if(String(p.type||'').startsWith('c:'))s.add(String(p.type).slice(2))});return [...s]}
 const shortDate=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('ar-EG',{day:'numeric',month:'numeric',year:'numeric'})};
 
-let projects=[],expenses=[],cur=null,ready=false;
+let projects=[],expenses=[],reminders=[],cur=null,ready=false;
 
 /* ---------- storage on this phone ---------- */
 const local={
-  load(){try{const j=JSON.parse(localStorage.getItem('masarif')||'{}');projects=j.p||[];expenses=j.e||[];customTypes=Array.isArray(j.t)?j.t.filter(x=>typeof x==='string'):[]}catch(e){}},
-  save(){try{localStorage.setItem('masarif',JSON.stringify({p:projects,e:expenses,t:customTypes}))}catch(e){}}
+  load(){try{const j=JSON.parse(localStorage.getItem('masarif')||'{}');projects=j.p||[];expenses=j.e||[];customTypes=Array.isArray(j.t)?j.t.filter(x=>typeof x==='string'):[];reminders=Array.isArray(j.r)?j.r:[]}catch(e){}},
+  save(){try{localStorage.setItem('masarif',JSON.stringify({p:projects,e:expenses,t:customTypes,r:reminders}))}catch(e){}}
 };
 /* ---------- receipt photos (IndexedDB, compressed) ---------- */
 const CLIP='<svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>';
@@ -324,7 +348,7 @@ async function backup(){
   toast('بجهّز النسخة…');
   const photos={};
   for(const e of expenses)for(const id of (e.photos||[])){try{const v=await photo.get(id);if(v)photos[id]=v}catch(err){}}
-  const data=JSON.stringify({app:'masarif',v:2,at:new Date().toISOString(),projects,expenses,types:customTypes,photos});
+  const data=JSON.stringify({app:'masarif',v:2,at:new Date().toISOString(),projects,expenses,types:customTypes,reminders,photos});
   const name='masarif-backup-'+today()+'.json';
   const file=new File([data],name,{type:'application/json'});
   try{
@@ -345,6 +369,8 @@ function restore(file){
       const clean=a=>a.filter(x=>x&&typeof x.id==='string');
       const jt=Array.isArray(j.types)?j.types.filter(x=>typeof x==='string'):[];
       customTypes=b.dataset.r==='replace'?jt:[...new Set([...customTypes,...jt])];
+      const jr=Array.isArray(j.reminders)?j.reminders.filter(x=>x&&typeof x.id==='string'):[];
+      if(b.dataset.r==='replace')reminders=jr;else{const mr=new Map(reminders.map(x=>[x.id,x]));jr.forEach(x=>mr.set(x.id,x));reminders=[...mr.values()]}
       if(b.dataset.r==='replace'){projects=clean(j.projects);expenses=clean(j.expenses)}
       else{const mp=new Map(projects.map(x=>[x.id,x]));clean(j.projects).forEach(x=>mp.set(x.id,x));projects=[...mp.values()];
         const me=new Map(expenses.map(x=>[x.id,x]));clean(j.expenses).forEach(x=>me.set(x.id,x));expenses=[...me.values()]}
@@ -368,7 +394,7 @@ function render(){
   $('#heroTotal').textContent=money(sum(mine));
   $('#heroMonth').textContent=money(sum(mine.filter(e=>ym(e.date)===nowM)));
   $('#heroCount').textContent=nf.format(mine.length);
-  cur?renderDetail(mine):(renderRecent(),renderHome(),renderChart());
+  cur?renderDetail(mine):(renderRems(),renderRecent(),renderHome(),renderChart());
 }
 function renderHome(){
   const list=[...projects].sort((a,b)=>(a.created||0)-(b.created||0));
@@ -382,6 +408,86 @@ function relDay(s){
   const t=today();if(s===t)return 'النهارده';
   const d=new Date();d.setDate(d.getDate()-1);if(s===d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()))return 'امبارح';
   return shortDate(s);
+}
+/* ---------- payment reminders ---------- */
+const CALI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 13v4M10 15h4"/></svg>';
+const REP={none:'مرة واحدة',week:'كل أسبوع',month:'كل شهر'};
+const parseDue=s=>{const[d,t]=String(s).split('T');const[y,m,dd]=d.split('-').map(Number);const[hh,mm]=(t||'10:00').split(':').map(Number);return new Date(y,m-1,dd,hh||0,mm||0)};
+const fmtDue=dt=>dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate())+'T'+pad(dt.getHours())+':'+pad(dt.getMinutes());
+function nextDue(r){
+  const d=parseDue(r.due);
+  if(r.rep==='week')d.setDate(d.getDate()+7);
+  else if(r.rep==='month'){const day=r.day||d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last))}
+  return fmtDue(d);
+}
+function dueInfo(r){
+  const d=parseDue(r.due),now=new Date();
+  const a=new Date(d.getFullYear(),d.getMonth(),d.getDate()),b=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const days=Math.round((a-b)/864e5);
+  const time=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
+  const dn=n=>n===1?'يوم':n===2?'يومين':nf.format(n)+(n<=10?' أيام':' يوم');
+  if(days<0)return{cls:'late',txt:'متأخر '+dn(-days)};
+  if(days===0)return{cls:d<now?'late':'today',txt:'النهارده الساعة '+time};
+  if(days===1)return{cls:'',txt:'بكره الساعة '+time};
+  return{cls:'',txt:'بعد '+dn(days)+' — '+shortDate(r.due.slice(0,10))};
+}
+function renderRems(){
+  const names=Object.fromEntries(projects.map(p=>[p.id,p.name]));
+  const list=reminders.filter(r=>!r.done).sort((a,b)=>a.due.localeCompare(b.due));
+  $('#remList').innerHTML=list.length?list.map(r=>{const i=dueInfo(r);return `<li class="rm ${i.cls}"><button type="button" class="tt" data-redit="${esc(r.id)}"><b>${esc(r.title)}${r.amount?' — '+esc(money(r.amount)):''}</b><span><span class="st">${esc(i.txt)}</span>${r.pid&&names[r.pid]?' — '+esc(names[r.pid]):''}${r.rep!=='none'?' — '+esc(REP[r.rep]):''}</span></button><span class="ra"><button type="button" class="cal" data-rcal="${esc(r.id)}" aria-label="ضيفه لتقويم الآيفون">${CALI}</button><button type="button" class="paid" data-rpaid="${esc(r.id)}">اتدفع ✓</button></span></li>`}).join('')
+    :`<li><p class="remempty">مفيش تذكيرات. اضغط «+ تذكير» عشان التطبيق يفكّرك بأي مبلغ لازم تدفعه.</p></li>`;
+  const due=list.filter(r=>parseDue(r.due)<=new Date()).length;
+  try{if(navigator.setAppBadge){due?navigator.setAppBadge(due):navigator.clearAppBadge()}}catch(e){}
+}
+function remSheet(r){
+  const t=r?r.due:fmtDue((()=>{const d=new Date();d.setDate(d.getDate()+1);d.setHours(10,0,0,0);return d})());
+  const rep=r?r.rep:'none';
+  open(`<h3>${r?'تعديل التذكير':'تذكير بدفع مبلغ'}</h3>
+  <div class="f"><label for="rt">تدفع إيه؟</label><input id="rt" name="title" type="text" enterkeyhint="next" required autofocus placeholder="مثلاً: قسط الأرض أو حساب المقاول" value="${esc(r?r.title:'')}"></div>
+  <div class="f"><label for="ra">المبلغ (جنيه)</label><input id="ra" name="amount" type="text" inputmode="decimal" placeholder="اختياري" value="${r&&r.amount?esc(r.amount):''}"></div>
+  <div class="f"><label>الميعاد</label><div class="g" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px"><input name="d" type="date" required value="${esc(t.slice(0,10))}" aria-label="اليوم"><input name="tm" type="time" required value="${esc(t.slice(11,16))}" aria-label="الساعة"></div></div>
+  <div class="f"><label>يتكرر؟</label><div class="chips">${Object.keys(REP).map(k=>`<button type="button" class="chip${rep===k?' on':''}" data-f="rep" data-v="${k}">${REP[k]}</button>`).join('')}</div><input type="hidden" name="rep" value="${rep}"></div>
+  <div class="f"><label for="rp">الملف</label><select id="rp" name="pid"><option value="">بدون ملف</option>${projects.map(p=>`<option value="${esc(p.id)}"${(r?r.pid:cur)===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+  <div class="btns"><button class="pri">حفظ</button>${r?`<button type="button" class="sec danger" id="rdel">حذف</button>`:`<button type="button" class="sec" data-x="cancel">إلغاء</button>`}</div>`,
+  fd=>{
+    const title=String(fd.get('title')).trim();if(!title){toast('اكتب هتدفع إيه');return}
+    const amount=toNum(fd.get('amount'))||0;const d=String(fd.get('d')),tm=String(fd.get('tm')||'10:00');if(!d){toast('اختار اليوم');return}
+    const obj={...(r||{id:uid(),created:Date.now()}),title,amount,due:d+'T'+tm,day:+d.slice(8,10),rep:String(fd.get('rep')||'none'),pid:String(fd.get('pid')||''),done:false};
+    const i=reminders.findIndex(x=>x.id===obj.id);if(i>=0)reminders[i]=obj;else reminders.push(obj);local.save();render();
+    calAsk(obj,r?'اتعدّل التذكير ✓':'اتحفظ التذكير ✓');
+  });
+  const rd=sheet.querySelector('#rdel');
+  if(rd)rd.addEventListener('click',()=>{if(!rd.dataset.sure){rd.dataset.sure=1;rd.textContent='متأكد؟ اضغط تاني';return}reminders=reminders.filter(x=>x.id!==r.id);local.save();close();render();toast('اتشال التذكير')});
+}
+function calAsk(r,head){
+  open(`<h3>${esc(head)}</h3>
+  <p>هيظهرلك هنا في التطبيق لما ميعاده ييجي. عشان <b>يجيلك تنبيه على الموبايل حتى لو التطبيق مقفول</b>، ضيفه لتقويم الآيفون. هيفكّرك قبلها بيوم، وفي الميعاد نفسه${r.rep!=='none'?'، ويتكرر '+REP[r.rep]:''}.</p>
+  <div class="btns" style="flex-direction:column"><button type="button" class="pri" id="calGo">${CALI.replace('<svg','<svg style="width:20px;height:20px;vertical-align:-4px;margin-inline-end:6px"')}ضيفه لتقويم الآيفون</button><button type="button" class="sec" data-x="cancel">بعدين</button></div>`,null);
+  sheet.querySelector('#calGo').addEventListener('click',()=>{addToCalendar(r);close()});
+}
+function icsText(s){return String(s).replace(/\\/g,'\\\\').replace(/[,;]/g,m=>'\\'+m).replace(/\n/g,'\\n')}
+function addToCalendar(r){
+  const d=parseDue(r.due);
+  const dt=x=>x.getFullYear()+pad(x.getMonth()+1)+pad(x.getDate())+'T'+pad(x.getHours())+pad(x.getMinutes())+'00';
+  const now=new Date(),stamp=now.getUTCFullYear()+pad(now.getUTCMonth()+1)+pad(now.getUTCDate())+'T'+pad(now.getUTCHours())+pad(now.getUTCMinutes())+'00Z';
+  const p=projects.find(x=>x.id===r.pid);
+  const sum='ادفع: '+r.title+(r.amount?' — '+r.amount+' جنيه':'');
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//masarif//AR','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT','UID:'+r.id+'@masarif','DTSTAMP:'+stamp,'DTSTART:'+dt(d),'DURATION:PT30M','SUMMARY:'+icsText(sum),'DESCRIPTION:'+icsText((p?'الملف: '+p.name+'\n':'')+'تذكير من تطبيق مصروفاتي')];
+  if(r.rep==='week')lines.push('RRULE:FREQ=WEEKLY');
+  if(r.rep==='month')lines.push('RRULE:FREQ=MONTHLY;BYMONTHDAY='+(r.day||d.getDate()));
+  lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsText(sum),'TRIGGER:-P1D','END:VALARM','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsText(sum),'TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR');
+  const file=new File([lines.join('\r\n')],'tazkeer.ics',{type:'text/calendar'});
+  const url=URL.createObjectURL(file);
+  const a=document.createElement('a');a.href=url;a.download='tazkeer.ics';document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},60000);
+  toast('اختار «إضافة الكل» في الصفحة اللي هتفتح');
+}
+function payRem(r){
+  expSheet(null,{amount:r.amount||null,desc:r.title,date:today(),pid:r.pid||cur||(projects[0]&&projects[0].id)},()=>{
+    const x=reminders.find(y=>y.id===r.id);if(!x)return;
+    if(x.rep==='none')x.done=true;else x.due=nextDue(x);
+    local.save();render();toast(x.rep==='none'?'اتسجل واتشال التذكير ✓':'اتسجل — التذكير الجاي '+shortDate(x.due.slice(0,10)));
+  });
 }
 function renderRecent(){
   $('#recent').hidden=!expenses.length;if(!expenses.length)return;
@@ -495,7 +601,7 @@ function projSheet(p){
   sheet.querySelector('#ntAdd').addEventListener('click',addType);
   inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();addType()}});
 }
-function expSheet(e,draft){
+function expSheet(e,draft,onSaved){
   const v=e||draft||null;
   if(!projects.length){toast('اعمل ملف الأول');projSheet();return}
   let pics=(e&&e.photos||[]).map(id=>({id}));const removed=[];
@@ -537,6 +643,7 @@ function expSheet(e,draft){
     removed.forEach(photo.del);
     put('e',{...(e||{id:uid(),created:Date.now()}),amount,desc,date:String(fd.get('date')),pid:String(fd.get('pid')),cat:String(fd.get('cat')||''),photos:pics.map(p=>p.id)});
     close();toast('اتسجل ✓');
+    if(onSaved)onSaved();
   });
 }
 
@@ -703,6 +810,17 @@ function startRec(vt,draw){
 /* ---------- events ---------- */
 $('#fab').addEventListener('click',()=>expSheet());
 $('#micBtn').addEventListener('click',voiceSheet);
+$('#addRem').addEventListener('click',()=>remSheet());
+$('#remList').addEventListener('click',e=>{
+  const g=k=>{const b=e.target.closest('[data-'+k+']');return b&&reminders.find(x=>x.id===b.dataset[k.replace('r','r')])};
+  const ed=e.target.closest('[data-redit]'),pd=e.target.closest('[data-rpaid]'),cl=e.target.closest('[data-rcal]');
+  const find=b=>reminders.find(x=>x.id===(b.dataset.redit||b.dataset.rpaid||b.dataset.rcal));
+  if(pd){const r=find(pd);if(!r)return;if(!projects.length){toast('اعمل ملف الأول');return}payRem(r)}
+  else if(cl){const r=find(cl);r&&addToCalendar(r)}
+  else if(ed){const r=find(ed);r&&remSheet(r)}
+});
+setInterval(()=>{if(!cur&&!bg.classList.contains('on'))renderRems()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 $('#plist').addEventListener('click',e=>{if(e.target.closest('#addProj')){projSheet();return}const b=e.target.closest('.proj');if(b){cur=b.dataset.id;$('#q').value='';$('#month').value='';render();scrollTo(0,0)}});
 $('#xlist').addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');
