@@ -14,6 +14,20 @@ const store = {
   set(k, v) { try { localStorage.setItem('souq.' + k, JSON.stringify(v)); } catch {} }
 };
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2400); }
+function ask(msg) {
+  return new Promise(res => {
+    const d = $('#dlgAsk'); $('#askMsg').textContent = msg;
+    const done = v => { d.close(); res(v); };
+    $('#askYes').onclick = () => done(true); $('#askNo').onclick = () => done(false);
+    d.onclose = () => res(false); d.showModal();
+  });
+}
+function showExport(title, text, filename, mime) {
+  $('#exTitle').textContent = title; $('#exText').value = text;
+  $('#exCopy').onclick = async () => { try { await navigator.clipboard.writeText(text); toast('تم النسخ'); } catch { $('#exText').select(); toast('حدد النص وانسخه يدوياً'); } };
+  $('#exDl').onclick = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([(mime.includes('csv') ? '\ufeff' : '') + text], {type: mime})); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); } catch { toast('التنزيل غير متاح هنا — استخدم النسخ'); } };
+  $('#dlgExport').showModal();
+}
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
 const isoDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const TODAY = new Date();
@@ -86,6 +100,7 @@ function buildTabs() {
 }
 function go(id) {
   if (!TABS.some(t => t.id === id)) id = 'prices';
+  $$('dialog[open]').forEach(d => d.close());
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
   $$('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === id));
   if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
@@ -158,8 +173,7 @@ function exportCsv() {
   const mk = curMarket();
   const lines = [['الصنف','الفئة','العبوة','الوحدة','أدنى','أعلى','متوسط','سعر العبوة','التغير %','المصدر'].join(',')];
   allQuotes(mk).forEach(q => lines.push([q.item.name, catName(q.item.cat), q.item.pkg, q.item.unit, q.min, q.max, q.avg, Math.round(q.pkgp), q.chg, q.manual ? 'يدوي' : 'نموذجي'].join(',')));
-  const blob = new Blob(['\ufeff' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `أسعار-${mk.name}-${TODAY_ISO}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  showExport('تصدير الأسعار (CSV)', lines.join('\n'), `أسعار-${mk.name}-${TODAY_ISO}.csv`, 'text/csv;charset=utf-8');
 }
 
 /* تفاصيل الصنف + الرسم */
@@ -263,9 +277,11 @@ function initUpdate() {
     $('#dlgPrices').close(); P.market = mk; $('#pMarket').value = mk; store.set('market', mk); renderPrices();
     toast(n ? `تم حفظ ${n} سعر` : 'لم يتغير أي سعر');
   };
-  $('#upReset').onclick = () => {
+  $('#upReset').onclick = async () => {
     const mk = $('#upMarket').value;
-    if (!manual[TODAY_ISO]?.[mk] || !confirm('مسح كل الأسعار اليدوية لهذا السوق اليوم؟')) return;
+    if (!manual[TODAY_ISO]?.[mk]) return toast('لا توجد إدخالات يدوية اليوم لهذا السوق');
+    $('#dlgPrices').close();
+    if (!await ask('مسح كل الأسعار اليدوية لهذا السوق اليوم؟')) return;
     delete manual[TODAY_ISO][mk]; store.set('manual', manual); fillUpdate(); renderPrices(); toast('تم المسح');
   };
 }
@@ -508,14 +524,14 @@ function initTraders() {
     else traders.push({id: 'u' + Date.now(), fav: false, demo: false, ...o});
     saveTraders(); fillTraderFilters(); renderTraders(); $('#dlgTrader').close(); toast('تم الحفظ');
   };
-  $('#tList').onclick = e => {
+  $('#tList').onclick = async e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const t = traders.find(x => x.id === b.closest('.tcard').dataset.id);
     if (b.dataset.a === 'fav') { t.fav = !t.fav; saveTraders(); renderTraders(); }
     if (b.dataset.a === 'edit') openTrader(t);
-    if (b.dataset.a === 'del' && confirm(`حذف "${t.name}" من الدليل؟`)) { traders = traders.filter(x => x !== t); saveTraders(); renderTraders(); }
+    if (b.dataset.a === 'del' && await ask(`حذف "${t.name}" من الدليل؟`)) { traders = traders.filter(x => x !== t); saveTraders(); renderTraders(); }
   };
-  $('#tClearDemo').onclick = () => { if (confirm('حذف كل السجلات التوضيحية والإبقاء على ما أضفته فقط؟')) { traders = traders.filter(t => !t.demo); saveTraders(); fillTraderFilters(); renderTraders(); } };
-  $('#tExport').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(traders, null, 1)], {type: 'application/json'})); a.download = `دليل-التجار-${TODAY_ISO}.json`; a.click(); URL.revokeObjectURL(a.href); };
+  $('#tClearDemo').onclick = async () => { if (await ask('حذف كل السجلات التوضيحية والإبقاء على ما أضفته فقط؟')) { traders = traders.filter(t => !t.demo); saveTraders(); fillTraderFilters(); renderTraders(); } };
+  $('#tExport').onclick = () => showExport('تصدير دليل التجار (JSON)', JSON.stringify(traders, null, 1), `دليل-التجار-${TODAY_ISO}.json`, 'application/json');
   $('#tImport').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     try { const arr = JSON.parse(await file.text()); if (!Array.isArray(arr)) throw 0; let n = 0;

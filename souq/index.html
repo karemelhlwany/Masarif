@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>بورصة الجملة — لوحة سوق الخضار والفاكهة</title>
+<meta name="claude:search" content="لوحة عربية لتجار جملة الخضار والفاكهة في مصر: أسعار يومية بالجنيه لأسواق العبور وأكتوبر والحضرة مع نسبة التغير، خريطة المحافظات المنتجة والعروات، رادار الطقس وأثره على المحاصيل والأسعار، إرشادات زراعية، ودليل تجار قابل للبحث. تشبه شاشة بورصة سلعية بجداول قابلة للفرز.">
 <meta name="theme-color" content="#2f6f5e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -192,6 +193,12 @@
   </form>
   <div class="mfoot"><button class="btn pri" id="tSave">حفظ</button><button class="btn" data-close>إلغاء</button></div>
 </dialog>
+
+<dialog id="dlgAsk" style="width:min(420px,calc(100vw - 24px))"><div class="mbody"><p id="askMsg" style="margin:0 0 4px;font-size:16px"></p></div>
+  <div class="mfoot"><button class="btn danger" id="askYes">نعم، احذف</button><button class="btn" id="askNo">إلغاء</button></div></dialog>
+<dialog id="dlgExport"><div class="mhead"><h3 id="exTitle">تصدير</h3><button class="iconbtn" data-close aria-label="إغلاق">✕</button></div>
+  <div class="mbody"><textarea class="inp num" id="exText" rows="12" dir="auto" readonly style="font-size:13px"></textarea></div>
+  <div class="mfoot"><button class="btn pri" id="exCopy">نسخ</button><button class="btn" id="exDl">تنزيل ملف</button></div></dialog>
 
 <div class="toast" id="toast" hidden></div>
 <script src="data.js"></script>
