@@ -179,10 +179,20 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .tbl tfoot td{font-weight:700;border:0;background:var(--y);color:var(--yi);padding:12px 6px}
 .tbl tfoot td:first-child{border-radius:0 12px 12px 0}.tbl tfoot td:last-child{border-radius:12px 0 0 12px}
 .tbl .act{width:1%;white-space:nowrap;padding-inline:0}
-.ib{width:38px;height:38px;border:0;border-radius:10px;background:transparent;color:var(--mut);display:inline-grid;place-items:center;padding:0;vertical-align:middle}
+.ib{width:34px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--mut);display:inline-grid;place-items:center;padding:0;vertical-align:middle}
 .ib svg{width:19px;height:19px}
 .ib:active{background:var(--card)}
 .ib.dl{color:var(--red)}
+.ib.vw{color:var(--ink)}
+.vwa{font-size:38px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;margin:2px 0 4px}
+.vwm{color:var(--mut);font-size:14px;margin:0 0 14px}
+.vwd{font-size:18px;font-weight:500;line-height:1.5;margin:0 0 12px;white-space:pre-wrap}
+.vws{background:var(--card);border-radius:14px;padding:4px 12px;margin-bottom:12px}
+.vws>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.vws>div:last-child{border:0}
+.vws b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.vwl{font-size:13px;color:var(--mut);margin:0 0 6px}
+.tag{display:inline-block;background:var(--y);color:var(--yi);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;margin-bottom:12px}
 .tbl tr.ed td,.tbl tr.cf td{background:var(--card);cursor:default}
 .ed .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .ed input,.ed textarea{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;font-size:16px}
@@ -563,6 +573,27 @@ function renderChart(){
 const PEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
 const BIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 let editId=null,delId=null;
+const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+async function viewSheet(e){
+  const p=projects.find(x=>x.id===e.pid);
+  const made=e.created?new Date(e.created).toLocaleString('ar-EG',{day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
+  open(`<p class="vwl">${esc(p?p.name:'')}</p>
+  <div class="vwa">${esc(money(e.amount))}</div>
+  <p class="vwm">${esc(dayName(e.date))}</p>
+  <p class="vwd">${esc(e.desc)}</p>
+  ${e.cat?`<span class="tag">${esc(e.cat)}</span>`:''}
+  ${e.items&&e.items.length?`<p class="vwl">المبالغ اللي جوه المصروف</p><div class="vws">${e.items.map(x=>`<div><span>${esc(x.desc||'—')}</span><b>${esc(money(x.amount))}</b></div>`).join('')}<div><span><b>المجموع</b></span><b>${esc(money(e.amount))}</b></div></div>`:''}
+  ${e.photos&&e.photos.length?`<p class="vwl">صور الفاتورة</p><div class="pics" id="vwPics" style="margin-bottom:12px">${e.photos.map((id,i)=>`<button type="button" class="pic" data-vp="${i}" aria-label="افتح الصورة"><img alt=""></button>`).join('')}</div>`:''}
+  ${e.audio&&e.audio.length?`<p class="vwl">التسجيلات الصوتية</p><div class="memo" id="vwAud" style="margin-bottom:12px">${e.audio.map(()=>`<audio controls preload="metadata" style="width:100%;height:40px"></audio>`).join('')}</div>`:''}
+  ${made?`<p class="hint">اتسجل ${esc(made)}</p>`:''}
+  <div class="btns"><button type="button" class="pri" id="vwEdit">تعديل</button><button type="button" class="sec" data-x="cancel">قفل</button></div>`,null);
+  sheet.querySelector('#vwEdit').onclick=()=>{close();expSheet(e)};
+  const pb=sheet.querySelector('#vwPics');
+  if(pb){pb.onclick=ev=>{const b=ev.target.closest('[data-vp]');if(b)showPhotos(e.photos,+b.dataset.vp)};
+    const imgs=pb.querySelectorAll('img');for(let i=0;i<e.photos.length;i++){const s=await photo.get(e.photos[i]).catch(()=>null);if(s&&imgs[i])imgs[i].src=s}}
+  const ab=sheet.querySelector('#vwAud');
+  if(ab){const as=ab.querySelectorAll('audio');for(let i=0;i<e.audio.length;i++){const s=await photo.get(e.audio[i].id).catch(()=>null);if(s&&as[i])as[i].src=s}}
+}
 function rowHTML(e){
   const id=esc(e.id);
   if(e.id===editId)return `<tr class="ed" data-row="${id}"><td colspan="4"><div class="g">
@@ -572,7 +603,7 @@ function rowHTML(e){
     <div class="ab"><button type="button" class="pri" data-act="save" data-id="${id}">حفظ</button><button type="button" class="sec" data-act="cancel">إلغاء</button></div></td></tr>`;
   if(e.id===delId)return `<tr class="cf" data-row="${id}"><td colspan="4"><p>تمسح «${esc(e.desc)}» بـ ${esc(money(e.amount))}؟</p>
     <div class="ab"><button type="button" class="dbtn" data-act="really" data-id="${id}">أيوه امسح</button><button type="button" class="sec" data-act="cancel">لأ</button></div></td></tr>`;
-  return `<tr data-id="${id}"><td class="a">${esc(money(e.amount))}</td><td class="t">${esc(shortDate(e.date))}</td><td class="d">${esc(e.desc)}${e.photos&&e.photos.length?CLIP:''}${e.audio&&e.audio.length?e.audio.map(a=>`<button type="button" class="playb" data-play="${esc(a.id)}" aria-label="اسمع التسجيل"><i style="display:inline-flex">${PLAY}</i>${a.dur?`<bdi dir="ltr">${esc(fmtSec(a.dur))}</bdi>`:'تسجيل'}</button>`).join(' '):''}${e.items&&e.items.length?`<span class="its">${e.items.map(x=>`${esc(money(x.amount))}${x.desc?' — '+esc(x.desc):''}`).join('<br>')}</span>`:''}${e.cat?`<span>${esc(e.cat)}</span>`:''}</td><td class="act"><button type="button" class="ib" data-act="edit" data-id="${id}" aria-label="تعديل">${PEN}</button><button type="button" class="ib dl" data-act="del" data-id="${id}" aria-label="حذف">${BIN}</button></td></tr>`;
+  return `<tr data-id="${id}"><td class="a">${esc(money(e.amount))}</td><td class="t">${esc(shortDate(e.date))}</td><td class="d">${esc(e.desc)}${e.photos&&e.photos.length?CLIP:''}${e.audio&&e.audio.length?e.audio.map(a=>`<button type="button" class="playb" data-play="${esc(a.id)}" aria-label="اسمع التسجيل"><i style="display:inline-flex">${PLAY}</i>${a.dur?`<bdi dir="ltr">${esc(fmtSec(a.dur))}</bdi>`:'تسجيل'}</button>`).join(' '):''}${e.items&&e.items.length?`<span class="its">${e.items.map(x=>`${esc(money(x.amount))}${x.desc?' — '+esc(x.desc):''}`).join('<br>')}</span>`:''}${e.cat?`<span>${esc(e.cat)}</span>`:''}</td><td class="act"><button type="button" class="ib vw" data-act="view" data-id="${id}" aria-label="عرض المصروف">${EYE}</button><button type="button" class="ib" data-act="edit" data-id="${id}" aria-label="تعديل">${PEN}</button><button type="button" class="ib dl" data-act="del" data-id="${id}" aria-label="حذف">${BIN}</button></td></tr>`;
 }
 const toNum=s=>parseFloat(String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').replace(/[^\d.]/g,''));
 function renderDetail(mine){
@@ -1286,6 +1317,7 @@ $('#xlist').addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');
   if(a){
     const act=a.dataset.act,id=a.dataset.id;
+    if(act==='view'){const x=expenses.find(y=>y.id===id);x&&viewSheet(x);return}
     if(act==='edit'){editId=id;delId=null;render();const f=document.querySelector('tr.ed textarea');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
     else if(act==='del'){delId=id;editId=null;render()}
     else if(act==='cancel'){editId=delId=null;render()}
