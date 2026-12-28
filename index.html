@@ -1326,6 +1326,8 @@ $('#rs').addEventListener('change',e=>{const f=e.target.files[0];if(f)restore(f)
 
 renderLockSet();
 if(lockCfg())showLock();else{unlocked=true;init()}
+/* keep a copy of the app on the phone so it opens without internet */
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 }
 </script>
 </body>
