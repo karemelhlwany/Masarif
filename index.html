@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6670,#9aa5b0);--line:light-dark(#e4e8ec,#262d35);--card:light-dark(#f5f7f9,#171d23);--y:#ffd84a;--yi:#101418;--red:light-dark(#c62828,#ff7a70)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6670,#9aa5b0);--line:light-dark(#e4e8ec,#262d35);--card:light-dark(#f5f7f9,#171d23);--y:#ffd84a;--yi:#101418;--red:light-dark(#c62828,#ff7a70);--grn:light-dark(#1b7f45,#2e9e5b);--grnt:light-dark(#1b7f45,#5fd08f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -43,6 +43,7 @@ header{padding:calc(18px + env(safe-area-inset-top)) 0 6px}
 .hero b{display:block;font-size:40px;line-height:1.05;font-weight:700;margin:4px 0 10px;font-variant-numeric:tabular-nums}
 .hero .row{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
 .hero .row span strong{font-size:17px}
+.hero .row .net{background:rgba(16,20,24,.1);border-radius:8px;padding:0 8px}
 #status{font-size:13px;color:var(--mut);margin:8px 2px 0;min-height:18px}
 </style>
 <header class="wrap">
@@ -56,11 +57,13 @@ header{padding:calc(18px + env(safe-area-inset-top)) 0 6px}
   </div>
   <div id="filesTop"><h2>الملفات <button type="button" class="plusb" id="addProj"><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>إضافة ملف</button></h2><ul class="plist" id="plist"></ul></div>
   <div class="hero">
-    <small id="heroLbl">إجمالي كل الملفات</small>
+    <small id="heroLbl">إجمالي المصروفات في كل الملفات</small>
     <b id="heroTotal">٠</b>
     <div class="row">
-      <span>الشهر ده: <strong id="heroMonth">٠</strong></span>
-      <span id="heroCountWrap"><strong id="heroCount">٠</strong> بند</span>
+      <span id="heroInW" hidden>الإيرادات: <strong id="heroIn">٠</strong></span>
+      <span id="heroNetW" class="net" hidden>الصافي: <strong id="heroNet">٠</strong></span>
+      <span>مصروفات الشهر ده: <strong id="heroMonth">٠</strong></span>
+      <span id="heroCountWrap" hidden><strong id="heroCount">٠</strong> بند</span>
     </div>
   </div>
   <p id="status">جاري التحميل…</p>
@@ -145,7 +148,7 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
     <ul class="rems" id="remList"></ul>
   </section>
   <section class="recent" id="recent" hidden>
-    <h2>آخر المصروفات المسجلة <button type="button" class="lnk" id="moreRecent">عرض أكتر</button></h2>
+    <h2>آخر العمليات المسجلة <button type="button" class="lnk" id="moreRecent">عرض أكتر</button></h2>
     <ul class="rl" id="rlist"></ul>
   </section>
   <section class="chart" id="chart" hidden>
@@ -172,6 +175,12 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .tbl td{padding:12px 6px;border-bottom:1px solid var(--line);vertical-align:top;text-align:start}
 .tbl tbody tr{cursor:pointer}
 .tbl tbody tr:active{background:var(--card)}
+.tbl .a.in,.ri .a.in,.vwa.in,.proj .inc{color:var(--grnt)}
+.intag{display:inline-block!important;background:var(--grn);color:#fff!important;border-radius:999px;padding:0 8px;font-size:11px!important;margin-inline-start:6px;vertical-align:2px}
+.proj .inc{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.tbl tfoot tr.sub td{background:var(--card);color:var(--ink);font-weight:500;padding:8px 6px}
+.tbl tfoot tr.sub td:first-child{border-radius:0 12px 12px 0}.tbl tfoot tr.sub td:last-child{border-radius:12px 0 0 12px}
+.tbl tfoot tr.sp td{padding:3px;background:transparent}
 .tbl .a{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;width:1%}
 .tbl .t{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums;width:1%}
 .tbl .d span{display:block;font-size:12px;color:var(--mut)}
@@ -236,7 +245,8 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .pv b{font-weight:700}
 .pv .miss{color:var(--red);font-weight:500}
 .pv select{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:4px 8px;font-size:16px;width:100%}
-.fab{background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:14px 26px;font-size:17px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);min-height:54px;z-index:5}
+.fab.inc{background:var(--grn);color:#fff}
+.fab{background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:14px 20px;font-size:17px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);min-height:54px;z-index:5}
 .sheetbg{position:fixed;inset:0;bottom:auto;height:100%;background:rgba(0,0,0,.45);display:none;z-index:10;align-items:flex-start;justify-content:center;padding:calc(58px + env(safe-area-inset-top)) 10px 10px}
 .sheetbg.on{display:flex}
 .sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.3);max-height:100%;overflow:auto;overscroll-behavior:contain}
@@ -292,7 +302,7 @@ h2{font-size:17px;margin:18px 0 10px;display:flex;justify-content:space-between;
 .toast{position:fixed;top:14px;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .2s;z-index:20;pointer-events:none}
 .toast.on{opacity:1}
 </style>
-<div class="fabs"><button class="fab" id="fab">+ مصروف جديد</button></div>
+<div class="fabs"><button class="fab" id="fab">+ مصروف جديد</button><button class="fab inc" id="fabIn">+ إيراد جديد</button></div>
 
 <div class="sheetbg" id="sheetbg">
   <form class="sheet" id="sheet" autocomplete="off"></form>
@@ -336,6 +346,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const monthName=k=>{const[y,m]=k.split('-');return MONTHS[+m-1]+' '+nf.format(+y).replace(/٬/g,'')};
 const dayName=s=>{const[y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d);return dt.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
+const INCATS=['بيع','إيجار','دفعة من عميل','تمويل','استرداد','أخرى'];
 const CATS=['مواد بناء','عمالة','نقل','معدات','رسوم وتراخيص','كهرباء ومياه','ري وزراعة','أخرى'];
 const ICON={project:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>',land:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 20h20M4 20l5-9 4 6 3-4 4 7"/><circle cx="17" cy="6" r="2"/></svg>',other:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'};
 const TYPES={project:'مشروع',land:'أرض',other:'ملف تاني'};
@@ -442,6 +453,9 @@ let tt;const toast=t=>{const el=$('#toast');el.textContent=t;el.classList.add('o
 
 /* ---------- render ---------- */
 const sum=a=>a.reduce((s,x)=>s+(+x.amount||0),0);
+const isIn=e=>e&&e.kind==='in';
+const outs=a=>a.filter(e=>!isIn(e)),ins=a=>a.filter(isIn);
+const signed=e=>(isIn(e)?'+ ':'')+money(e.amount);
 function render(){
   const p=cur&&projects.find(x=>x.id===cur);
   if(cur&&!p&&ready)cur=null;
@@ -449,17 +463,20 @@ function render(){
   const mine=cur?expenses.filter(e=>e.pid===cur):expenses;
   const nowM=ym(today());
   $('#title').textContent=p?p.name:'مصروفاتي';
-  $('#heroLbl').textContent=p?'مجموع الملف ده':'إجمالي كل الملفات';
-  $('#heroTotal').textContent=money(sum(mine));
-  $('#heroMonth').textContent=money(sum(mine.filter(e=>ym(e.date)===nowM)));
+  $('#heroLbl').textContent=p?'مصروفات الملف ده':'إجمالي المصروفات في كل الملفات';
+  const so=sum(outs(mine)),si=sum(ins(mine));
+  $('#heroTotal').textContent=money(so);
+  $('#heroMonth').textContent=money(sum(outs(mine).filter(e=>ym(e.date)===nowM)));
+  const anyIn=ins(mine).length>0;$('#heroInW').hidden=$('#heroNetW').hidden=!anyIn;
+  $('#heroIn').textContent=money(si);$('#heroNet').textContent=(si-so<0?'− ':'')+money(Math.abs(si-so));
   $('#heroCount').textContent=nf.format(mine.length);
   cur?renderDetail(mine):(renderRems(),renderRecent(),renderHome(),renderChart());
 }
 function renderHome(){
   const list=[...projects].sort((a,b)=>(a.created||0)-(b.created||0));
   $('#plist').innerHTML=list.map(p=>{
-    const ex=expenses.filter(e=>e.pid===p.id);
-    return `<li><button class="proj" data-id="${esc(p.id)}"><span class="ic">${ICON[p.type]||ICON.other}</span><span class="nm">${esc(p.name)}</span><span class="amt">${esc(money(sum(ex)))}</span><span class="cnt">${esc(typeLabel(p.type))} — ${nf.format(ex.length)} مصروف</span></button></li>`}).join('')
+    const all=expenses.filter(e=>e.pid===p.id),ex=outs(all),inn=ins(all);
+    return `<li><button class="proj" data-id="${esc(p.id)}"><span class="ic">${ICON[p.type]||ICON.other}</span><span class="nm">${esc(p.name)}</span><span class="amt">${esc(money(sum(ex)))}</span>${inn.length?`<span class="inc">إيراد + ${esc(money(sum(inn)))}</span>`:''}<span class="cnt">${esc(typeLabel(p.type))} — ${nf.format(ex.length)} مصروف${inn.length?' و'+nf.format(inn.length)+' إيراد':''}</span></button></li>`}).join('')
     ||`<li class="empty" style="grid-column:1/-1">لسه مفيش ملفات — اضغط علامة + اللي فوق وابدأ.</li>`;
 }
 let recentN=5;
@@ -552,7 +569,7 @@ function renderRecent(){
   $('#recent').hidden=!expenses.length;if(!expenses.length)return;
   const names=Object.fromEntries(projects.map(p=>[p.id,p.name]));
   const list=[...expenses].sort((a,b)=>(b.created||0)-(a.created||0)||b.date.localeCompare(a.date)).slice(0,recentN);
-  $('#rlist').innerHTML=list.map(e=>`<li><button type="button" class="ri" data-id="${esc(e.id)}"><span class="d">${esc(e.desc)}${e.photos&&e.photos.length?CLIP:''}</span><span class="a">${esc(money(e.amount))}</span><span class="m"><b>${esc(names[e.pid]||'—')}</b> — ${esc(relDay(e.date))}</span></button></li>`).join('');
+  $('#rlist').innerHTML=list.map(e=>`<li><button type="button" class="ri" data-id="${esc(e.id)}"><span class="d">${esc(e.desc)}${e.photos&&e.photos.length?CLIP:''}</span><span class="a${isIn(e)?' in':''}">${esc(signed(e))}</span><span class="m">${isIn(e)?'<span class="intag" style="margin:0 0 0 6px">إيراد</span>':''}<b>${esc(names[e.pid]||'—')}</b> — ${esc(relDay(e.date))}</span></button></li>`).join('');
   const btn=$('#moreRecent');btn.hidden=expenses.length<=5;btn.textContent=recentN>5?'عرض أقل':'عرض أكتر';
 }
 const COLORS=['#f5b700','#2f6fde','#e4572e','#17a398','#8e5bd6','#ef8a17','#d6336c','#6b7a89'];
@@ -560,7 +577,7 @@ let per='all';
 function renderChart(){
   $('#chart').hidden=!projects.length;if(!projects.length)return;
   const nowM=ym(today());
-  const ex=per==='month'?expenses.filter(e=>ym(e.date)===nowM):expenses;
+  const ex=per==='month'?outs(expenses).filter(e=>ym(e.date)===nowM):outs(expenses);
   const total=sum(ex);
   if(!total){$('#cbody').innerHTML=`<p class="cempty">${per==='month'?'مفيش مصروفات الشهر ده لسه':'لسه مفيش مصروفات'}</p>`;return}
   let rows=projects.map(p=>({name:p.name,v:sum(ex.filter(e=>e.pid===p.id))})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v);
@@ -578,7 +595,8 @@ async function viewSheet(e){
   const p=projects.find(x=>x.id===e.pid);
   const made=e.created?new Date(e.created).toLocaleString('ar-EG',{day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
   open(`<p class="vwl">${esc(p?p.name:'')}</p>
-  <div class="vwa">${esc(money(e.amount))}</div>
+  ${isIn(e)?'<span class="tag" style="background:var(--grn);color:#fff;margin-bottom:6px">إيراد</span>':''}
+  <div class="vwa${isIn(e)?' in':''}">${esc(signed(e))}</div>
   <p class="vwm">${esc(dayName(e.date))}</p>
   <p class="vwd">${esc(e.desc)}</p>
   ${e.cat?`<span class="tag">${esc(e.cat)}</span>`:''}
@@ -603,7 +621,7 @@ function rowHTML(e){
     <div class="ab"><button type="button" class="pri" data-act="save" data-id="${id}">حفظ</button><button type="button" class="sec" data-act="cancel">إلغاء</button></div></td></tr>`;
   if(e.id===delId)return `<tr class="cf" data-row="${id}"><td colspan="4"><p>تمسح «${esc(e.desc)}» بـ ${esc(money(e.amount))}؟</p>
     <div class="ab"><button type="button" class="dbtn" data-act="really" data-id="${id}">أيوه امسح</button><button type="button" class="sec" data-act="cancel">لأ</button></div></td></tr>`;
-  return `<tr data-id="${id}"><td class="a">${esc(money(e.amount))}</td><td class="t">${esc(shortDate(e.date))}</td><td class="d">${esc(e.desc)}${e.photos&&e.photos.length?CLIP:''}${e.audio&&e.audio.length?e.audio.map(a=>`<button type="button" class="playb" data-play="${esc(a.id)}" aria-label="اسمع التسجيل"><i style="display:inline-flex">${PLAY}</i>${a.dur?`<bdi dir="ltr">${esc(fmtSec(a.dur))}</bdi>`:'تسجيل'}</button>`).join(' '):''}${e.items&&e.items.length?`<span class="its">${e.items.map(x=>`${esc(money(x.amount))}${x.desc?' — '+esc(x.desc):''}`).join('<br>')}</span>`:''}${e.cat?`<span>${esc(e.cat)}</span>`:''}</td><td class="act"><button type="button" class="ib vw" data-act="view" data-id="${id}" aria-label="عرض المصروف">${EYE}</button><button type="button" class="ib" data-act="edit" data-id="${id}" aria-label="تعديل">${PEN}</button><button type="button" class="ib dl" data-act="del" data-id="${id}" aria-label="حذف">${BIN}</button></td></tr>`;
+  return `<tr data-id="${id}"><td class="a${isIn(e)?' in':''}">${esc(signed(e))}</td><td class="t">${esc(shortDate(e.date))}</td><td class="d">${esc(e.desc)}${isIn(e)?'<span class="intag">إيراد</span>':''}${e.photos&&e.photos.length?CLIP:''}${e.audio&&e.audio.length?e.audio.map(a=>`<button type="button" class="playb" data-play="${esc(a.id)}" aria-label="اسمع التسجيل"><i style="display:inline-flex">${PLAY}</i>${a.dur?`<bdi dir="ltr">${esc(fmtSec(a.dur))}</bdi>`:'تسجيل'}</button>`).join(' '):''}${e.items&&e.items.length?`<span class="its">${e.items.map(x=>`${esc(money(x.amount))}${x.desc?' — '+esc(x.desc):''}`).join('<br>')}</span>`:''}${e.cat?`<span>${esc(e.cat)}</span>`:''}</td><td class="act"><button type="button" class="ib vw" data-act="view" data-id="${id}" aria-label="عرض المصروف">${EYE}</button><button type="button" class="ib" data-act="edit" data-id="${id}" aria-label="تعديل">${PEN}</button><button type="button" class="ib dl" data-act="del" data-id="${id}" aria-label="حذف">${BIN}</button></td></tr>`;
 }
 const toNum=s=>parseFloat(String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').replace(/[^\d.]/g,''));
 function renderDetail(mine){
@@ -614,8 +632,11 @@ function renderDetail(mine){
   const q=$('#q').value.trim();
   const rows=mine.filter(e=>(!sel.value||ym(e.date)===sel.value)&&(!q||(e.desc+' '+(e.cat||'')+' '+(e.items||[]).map(x=>x.desc).join(' ')).includes(q)))
     .sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
-  $('#xfoot').innerHTML=rows.length?`<tr><td class="a">${esc(money(sum(rows)))}</td><td colspan="3">المجموع${sel.value||q?' (حسب الفلتر)':''} — ${nf.format(rows.length)} مصروف</td></tr>`:'';
-  if(!rows.length){$('#xlist').innerHTML=`<tr class="e"><td colspan="4">${mine.length?'مفيش نتايج':'مفيش مصروفات في الملف ده لسه.<br>اضغط «+ مصروف جديد» تحت.'}</td></tr>`;return}
+  const ro=outs(rows),ri=ins(rows),fl=sel.value||q?' (حسب الفلتر)':'';
+  const net=sum(ri)-sum(ro);
+  $('#xfoot').innerHTML=!rows.length?'':(ri.length?`<tr class="sp"><td colspan="4"></td></tr><tr class="sub"><td class="a">${esc(money(sum(ro)))}</td><td colspan="3">المصروفات${fl} — ${nf.format(ro.length)}</td></tr><tr class="sp"><td colspan="4"></td></tr><tr class="sub"><td class="a in">+ ${esc(money(sum(ri)))}</td><td colspan="3">الإيرادات${fl} — ${nf.format(ri.length)}</td></tr><tr class="sp"><td colspan="4"></td></tr><tr><td class="a">${net<0?'− ':''}${esc(money(Math.abs(net)))}</td><td colspan="3">الصافي ${net<0?'(المصروفات أكتر)':'(الإيرادات أكتر)'}</td></tr>`
+    :`<tr><td class="a">${esc(money(sum(ro)))}</td><td colspan="3">المجموع${fl} — ${nf.format(ro.length)} مصروف</td></tr>`);
+  if(!rows.length){$('#xlist').innerHTML=`<tr class="e"><td colspan="4">${mine.length?'مفيش نتايج':'مفيش عمليات في الملف ده لسه.<br>اضغط «+ مصروف جديد» أو «+ إيراد جديد» تحت.'}</td></tr>`;return}
   $('#xlist').innerHTML=rows.map(rowHTML).join('');
 }
 
@@ -754,7 +775,8 @@ function expSheet(e,draft,onSaved){
     });
     drawMemo();
   },0);
-  open(`<h3>${e?'تعديل المصروف':'مصروف جديد'}</h3>
+  const kind=(v&&v.kind)||'out';const KC=kind==='in'?INCATS:CATS;
+  open(`<h3>${kind==='in'?(e?'تعديل الإيراد':'إيراد جديد'):(e?'تعديل المصروف':'مصروف جديد')}</h3>
   <div class="f"><label for="xa" id="xaL">المبلغ (جنيه)</label><div class="row2"><input id="xa" class="big" name="amount" type="text" inputmode="decimal" enterkeyhint="next" required autofocus placeholder="0" value="${v&&v.amount!=null?esc(v.amount):''}"><button type="button" class="nxt" data-next="xd">التالي ←</button></div>
     <div class="items" id="items"></div>
     <button type="button" class="addit" id="addIt">+ إضافة مبلغ تاني ببيان مختلف</button></div>
@@ -763,7 +785,7 @@ function expSheet(e,draft,onSaved){
     <div class="dq"><button type="button" class="chip" data-day="0">النهارده</button><button type="button" class="chip" data-day="1">امبارح</button><button type="button" class="chip" data-day="2">أول امبارح</button></div></div>
   <div class="f"><label for="xd">البيان</label><input id="xd" name="desc" type="text" enterkeyhint="done" required placeholder="مثلاً: ٢٠ شيكارة أسمنت" value="${v?esc(v.desc||''):''}"></div>
   <div class="f"><label for="xp">الملف</label><select id="xp" name="pid">${projects.map(p=>`<option value="${esc(p.id)}"${p.id===pid?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
-  <div class="f"><label>التصنيف (اختياري)</label><div class="chips">${CATS.map(c=>`<button type="button" class="chip${v&&v.cat===c?' on':''}" data-f="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div><input type="hidden" name="cat" value="${v?esc(v.cat||''):''}"></div>
+  <div class="f"><label>التصنيف (اختياري)</label><div class="chips">${KC.map(c=>`<button type="button" class="chip${v&&v.cat===c?' on':''}" data-f="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div><input type="hidden" name="cat" value="${v?esc(v.cat||''):''}"></div>
   <div class="f"><label>صورة الفاتورة / الإيصال</label><div class="pics" id="pics"></div></div>
   <div class="btns"><button class="pri">حفظ</button>${e?`<button type="button" class="sec danger" data-x="del" data-kind="e" data-id="${esc(e.id)}">حذف</button>`:`<button type="button" class="sec" data-x="cancel">إلغاء</button>`}</div>`,
   async fd=>{
@@ -779,8 +801,8 @@ function expSheet(e,draft,onSaved){
     removed.forEach(photo.del);
     for(const m of memos)if(m.fresh){try{await photo.set(m.id,m.data)}catch(err){toast('مساحة الموبايل مش كفاية للتسجيل')}}
     memoRemoved.forEach(photo.del);
-    put('e',{...(e||{id:uid(),created:Date.now()}),amount,desc,date:String(fd.get('date')),pid:String(fd.get('pid')),cat:String(fd.get('cat')||''),photos:pics.map(p=>p.id),audio:memos.length?memos.map(m=>({id:m.id,dur:m.dur||0})):undefined,items:its.length?its:undefined});
-    close();toast('اتسجل ✓');
+    put('e',{...(e||{id:uid(),created:Date.now()}),kind:kind==='in'?'in':undefined,amount,desc,date:String(fd.get('date')),pid:String(fd.get('pid')),cat:String(fd.get('cat')||''),photos:pics.map(p=>p.id),audio:memos.length?memos.map(m=>({id:m.id,dur:m.dur||0})):undefined,items:its.length?its:undefined});
+    close();toast(kind==='in'?'اتسجل الإيراد ✓':'اتسجل ✓');
     if(onSaved)onSaved();
   });
 }
@@ -1237,7 +1259,7 @@ async function pagesToPdf(pages){
 }
 function pdfSheet(){
   const p=projects.find(x=>x.id===cur);if(!p)return;
-  const all=expenses.filter(e=>e.pid===cur).sort((a,b)=>a.date.localeCompare(b.date)||(a.created||0)-(b.created||0));
+  const all=outs(expenses.filter(e=>e.pid===cur)).sort((a,b)=>a.date.localeCompare(b.date)||(a.created||0)-(b.created||0));
   if(!all.length){toast('مفيش مصروفات في الملف ده');return}
   const months=[...new Set(all.map(e=>ym(e.date)))].sort().reverse();
   const sel=new Set(all.map(e=>e.id));let mode='all';
@@ -1299,6 +1321,7 @@ function showPdf(pdf,fname,thumb,nPages,nRows){
 
 /* ---------- events ---------- */
 $('#fab').addEventListener('click',()=>expSheet());
+$('#fabIn').addEventListener('click',()=>expSheet(null,{kind:'in'}));
 $('#addRem').addEventListener('click',()=>remSheet());
 $('#remList').addEventListener('click',e=>{
   const g=k=>{const b=e.target.closest('[data-'+k+']');return b&&reminders.find(x=>x.id===b.dataset[k.replace('r','r')])};
@@ -1343,7 +1366,7 @@ $('#pdfBtn').addEventListener('click',pdfSheet);
 $('#copyCsv').addEventListener('click',async()=>{
   const p=projects.find(x=>x.id===cur);const rows=expenses.filter(e=>e.pid===cur).sort((a,b)=>a.date.localeCompare(b.date));
   const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
-  const csv=['المبلغ\tالتاريخ\tالبيان\tالتصنيف',...rows.map(e=>[e.amount,e.date,(e.desc+(e.items&&e.items.length?' ('+e.items.map(x=>x.amount+(x.desc?' '+x.desc:'')).join(' + ')+')':'')).replace(/\s+/g,' '),e.cat||''].join('\t')),sum(rows)+'\t\tالمجموع\t'].join('\n');
+  const csv=['النوع\tالمبلغ\tالتاريخ\tالبيان\tالتصنيف',...rows.map(e=>[isIn(e)?'إيراد':'مصروف',e.amount,e.date,(e.desc+(e.items&&e.items.length?' ('+e.items.map(x=>x.amount+(x.desc?' '+x.desc:'')).join(' + ')+')':'')).replace(/\s+/g,' '),e.cat||''].join('\t')),'مجموع المصروفات\t'+sum(outs(rows)),...(ins(rows).length?['مجموع الإيرادات\t'+sum(ins(rows)),'الصافي\t'+(sum(ins(rows))-sum(outs(rows)))]:[])].join('\n');
   try{await navigator.clipboard.writeText(csv);toast('اتنسخ — الصقه في إكسل')}catch(err){toast('النسخ مش متاح هنا')}
 });
 
